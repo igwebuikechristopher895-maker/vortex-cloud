@@ -1,6 +1,6 @@
 # Cloudflare Free deployment
 
-Vortex Cloud is adapted for Cloudflare Workers + D1 + static assets. Customer compute is edge application hosting, not a Linux VPS or Docker host.
+Vortex Cloud uses Cloudflare Workers + D1 + static assets. Customer compute is edge application hosting, not a Linux VPS or Docker host.
 
 ## Free-plan boundaries
 - Published Workers Free limits: 100,000 requests/day, 10 ms CPU per invocation, 128 MB memory per invocation, and 100 Worker scripts per account.
@@ -14,12 +14,12 @@ Vortex Cloud is adapted for Cloudflare Workers + D1 + static assets. Customer co
 2. Create a D1 database named vortex-cloud.
 3. Copy its database ID into d1_databases[0].database_id in wrangler.jsonc.
 4. Run db/cloudflare-schema.sql in the D1 console.
-5. Create a Cloudflare API token scoped to this account with Workers Scripts: Write and D1: Edit permissions. Use it as the GitHub Actions secret CLOUDFLARE_API_TOKEN and the account ID as CLOUDFLARE_ACCOUNT_ID. Save the D1 ID as CLOUDFLARE_D1_DATABASE_ID.
-6. Add Worker secret CF_API_TOKEN and variable CF_ACCOUNT_ID.
-7. Enable workers.dev and set CF_WORKERS_SUBDOMAIN to the subdomain shown by Cloudflare.
-8. Create a GitHub OAuth App. Its callback URL must be https://YOUR-WORKER-DOMAIN/auth/callback.
-9. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET as Worker secrets.
-10. In GitHub repository Settings, add the three secrets above and set the repository Actions variable CLOUDFLARE_DEPLOY_ENABLED to true. The Cloudflare deployment workflow will then apply the D1 schema and deploy the website/API on pushes to main. For a manual run, open Actions and run Deploy Vortex Cloud to Cloudflare Free.
+5. Create a Cloudflare API token scoped to this account with Workers Scripts: Write and D1: Edit permissions. Add GitHub Actions secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_D1_DATABASE_ID.
+6. In GitHub repository Settings > Secrets and variables > Actions > Variables, set CLOUDFLARE_DEPLOY_ENABLED to true.
+7. Pushes to main will then run the Cloudflare deployment workflow. You can also open GitHub Actions and manually run Deploy Vortex Cloud to Cloudflare Free.
+8. After the first deployment, open the new Worker in Cloudflare > Settings > Variables and Secrets. Add CF_API_TOKEN (secret), CF_ACCOUNT_ID (variable), CF_WORKERS_SUBDOMAIN (variable), GITHUB_CLIENT_ID (secret) and GITHUB_CLIENT_SECRET (secret). CF_API_TOKEN is the Cloudflare API token used by Vortex to deploy customer Worker scripts.
+9. Create a GitHub OAuth App. Its callback URL must be https://YOUR-WORKER-DOMAIN/auth/callback. Copy its client ID and secret into the Worker settings above.
+10. Redeploy the Worker after adding or changing its variables and secrets if Cloudflare does not apply the settings immediately.
 
 ## Customer deployment
 Each customer project is an ES module with a default fetch handler. Example:
