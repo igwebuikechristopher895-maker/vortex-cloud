@@ -1,0 +1,8 @@
+{
+  admin 127.0.0.1:2019
+  email {$ACME_EMAIL}
+  auto_https disable_redirects
+}
+:80 {
+  respond "Vortex Cloud reverse proxy is ready" 200
+}
