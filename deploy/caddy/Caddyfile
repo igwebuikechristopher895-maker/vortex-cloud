@@ -1,6 +1,15 @@
 {
   admin 127.0.0.1:2019
 }
-:80 {
-  respond "Vortex Cloud reverse proxy is ready" 200
+{% if vortex_cloud_domain | default('') | length > 0 %}
+{{ vortex_cloud_domain }} {
+  reverse_proxy 127.0.0.1:3000
+  {% if vortex_acme_email | default('') | length > 0 %}
+  tls {{ vortex_acme_email }}
+  {% endif %}
 }
+{% else %}
+:80 {
+  respond "Vortex Cloud control plane is running. Configure vortex_cloud_domain for public HTTPS." 200
+}
+{% endif %}
