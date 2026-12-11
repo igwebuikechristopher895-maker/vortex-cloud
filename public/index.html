@@ -5,15 +5,15 @@
 <meta name="theme-color" content="#090909"><title>VORTEX CLOUD — Command Center</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <aside class="sidebar"><div class="brand">☠ <span>VORTEX<small>CLOUD SYSTEMS</small></span></div><p class="label">COMMAND CENTER</p><a class="active">◈ &nbsp; Overview</a><a>▣ &nbsp; Projects</a><a>⌘ &nbsp; Compute</a><a>▤ &nbsp; Storage</a><a>↻ &nbsp; Recovery</a><a>⚙ &nbsp; Settings</a><div class="sidefoot">● FOUNDATION MODE · v0.1.0</div></aside>
-<main><header><div><div class="label">INDEPENDENT CLOUD PLATFORM / CONTROL PLANE</div><h1>THE COMMAND CENTER</h1></div><a id="account-link" href="/login.html" style="color:#f4dede;border:1px solid #71303a;padding:10px 14px;text-decoration:none;font:11px 'Share Tech Mono';">SIGN IN</a></header>
+<main><header><div><div class="label">INDEPENDENT CLOUD PLATFORM / CONTROL PLANE</div><h1>THE COMMAND CENTER</h1></div><a id="account-link" href="login.html" style="color:#f4dede;border:1px solid #71303a;padding:10px 14px;text-decoration:none;font:11px 'Share Tech Mono';">SIGN IN</a></header>
 <section class="hero"><div><p class="label red">WELCOME TO THE DARK SIDE</p><h2>YOUR CLOUD.<br><em>YOUR RULES.</em></h2><p>Host websites, applications, APIs, bots, AI projects and more.</p></div><div class="sigil">☠</div></section>
 <div class="section"><div><p class="label">01 / RESOURCE TARGETS</p><h3>THE BIG PICTURE</h3></div><span class="warning">TARGETS — NOT PROVISIONED</span></div>
 <section class="stats"><article><small>STORAGE GOAL</small><strong>50 <i>TB</i></strong><p>Expandable architecture target</p></article><article><small>PROJECT GOAL</small><strong>500<i>+</i></strong><p>Workload-dependent capacity</p></article><article><small>AVAILABILITY</small><strong>24/7</strong><p>Requires redundant infrastructure</p></article><article><small>RESTART QUOTA</small><strong>∞</strong><p>No monthly quota by design</p></article></section>
 <section class="panels"><article><p class="label">02 / INFRASTRUCTURE</p><h3>SERVER FLEET</h3><div class="empty"><b>NO COMPUTE NODES CONNECTED</b><p>The control panel foundation is ready. Physical machines must be connected before projects can run.</p></div></article><article><p class="label">03 / PLATFORM SCOPE</p><h3>HOST ANYTHING</h3><ul><li>Websites & web applications</li><li>APIs & backend services</li><li>Bots & background workers</li><li>AI applications & agents</li><li>Databases & education platforms</li></ul></article></section>
 <footer>☠ VORTEX CLOUD <span>BUILT TO BE OWNED. ENGINEERED TO EXPAND.</span></footer></main>
-<script>fetch("/api/health").then(r=>r.json()).then(x=>document.documentElement.dataset.health=x.status).catch(()=>document.documentElement.dataset.health="offline");fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(data=>{if(data?.user){const a=document.getElementById("account-link");a.textContent="SIGNED IN: "+(data.user.name||data.user.email||"ACCOUNT");a.href="/account.html";}}).catch(()=>{});</script>
+<script>document.documentElement.dataset.health="static-preview";fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(data=>{if(data?.user){const a=document.getElementById("account-link");a.textContent="SIGNED IN: "+(data.user.name||data.user.email||"ACCOUNT");a.href="account.html";}}).catch(()=>{});</script>
 </body></html>
