@@ -66,7 +66,7 @@ export class ContainerdCliRuntime {
         "vortex.managed=true",
         `vortex.workload=${id}`
       ];
-      const createArgs = ["containers", "create", "--runtime", "io.containerd.runc.v2", "--cpu-period", String(profile.cpu.period), "--cpu-quota", String(profile.cpu.quota), "--cpu-shares", String(profile.cpu.shares), "--memory-limit", String(profile.memory.limit), "--pids-limit", String(profile.pids.limit)];
+      const createArgs = ["containers", "create", "--runtime", "io.containerd.runc.v2", "--cpu-period", String(profile.cpu.period), "--cpu-quota", String(profile.cpu.quota), "--memory-limit", String(profile.memory.limit)];
       for (const label of labels) createArgs.push("--label", label);
       createArgs.push(image, id, ...argv);
       await this.#run(createArgs);
