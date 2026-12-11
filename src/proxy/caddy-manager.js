@@ -48,7 +48,7 @@ export class CaddyProxyManager {
       admin: { listen: "127.0.0.1:2019" },
       apps: {
         http: { servers: { vortex: { listen: [":80", ":443"], routes: caddyRoutes } } },
-        tls: { automation: { policies: [{ subjects: domains.map((r) => r.domain), issuers: [{ module: "acme", ...(this.email ? { email: this.email } : {}) }] }] } }
+        tls: { automation: { policies: [{ subjects: [...domains.map((r) => r.domain), ...(this.controlPlaneDomain ? [this.controlPlaneDomain] : [])], issuers: [{ module: "acme", ...(this.email ? { email: this.email } : {}) }] }] } }
       }
     };
     const response = await this.fetch(`${this.adminUrl}/load`, {
