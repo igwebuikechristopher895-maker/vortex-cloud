@@ -1,45 +1,64 @@
 export async function reserveProjectStorage(pool, { projectId, bytes }) {
-  if (!Number.isInteger(bytes) || bytes <= 0) throw new TypeError("storage_bytes_must_be_positive_integer");
-  const { rows } = await pool.query(
-    `INSERT INTO project_storage_usage(project_id,used_bytes)
-     SELECT id,0 FROM projects WHERE id=$1
-     ON CONFLICT(project_id) DO NOTHING
-     RETURNING project_id`,
-    [projectId]
-  );
-  const reserved = await pool.query(
-    `UPDATE project_storage_usage u
-       SET used_bytes=u.used_bytes+$2,updated_at=NOW()
-      FROM project_storage_quotas q
-     WHERE u.project_id=$1 AND q.project_id=u.project_id
-       AND u.used_bytes+$2 <= q.quota_bytes
-     RETURNING u.used_bytes,q.quota_bytes`,
-    [projectId, bytes]
-  );
-  if (!reserved.rows.length) {
-    const state = await pool.query(
-      "SELECT u.used_bytes,q.quota_bytes FROM project_storage_usage u JOIN project_storage_quotas q USING(project_id) WHERE u.project_id=$1",
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new TypeError("storage_bytes_must_be_positive_integer");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const quota = await client.query("SELECT quota_bytes FROM project_storage_quotas WHERE project_id=$1 FOR UPDATE", [projectId]);
+    if (!quota.rows.length) throw new Error("storage_quota_not_configured");
+    await client.query(
+      "INSERT INTO project_storage_usage(project_id,used_bytes) VALUES($1,0) ON CONFLICT(project_id) DO NOTHING",
       [projectId]
     );
-    if (!state.rows.length) throw new Error("storage_quota_not_configured");
-    const error = new Error("storage_quota_exceeded");
-    error.status = 403;
-    error.details = { usedBytes: Number(state.rows[0].used_bytes), quotaBytes: Number(state.rows[0].quota_bytes), requestedBytes: bytes };
+    const usage = await client.query(
+      `UPDATE project_storage_usage SET used_bytes=used_bytes+$2,updated_at=NOW()
+       WHERE project_id=$1 AND used_bytes+$2 <= $3 RETURNING used_bytes`,
+      [projectId, bytes, quota.rows[0].quota_bytes]
+    );
+    if (!usage.rows.length) {
+      const current = await client.query("SELECT used_bytes FROM project_storage_usage WHERE project_id=$1", [projectId]);
+      const error = new Error("storage_quota_exceeded");
+      error.status = 403;
+      error.details = { usedBytes: Number(current.rows[0].used_bytes), quotaBytes: Number(quota.rows[0].quota_bytes), requestedBytes: bytes };
+      throw error;
+    }
+    const reservation = await client.query(
+      "INSERT INTO project_storage_reservations(project_id,bytes,status) VALUES($1,$2,'reserved') RETURNING id",
+      [projectId, bytes]
+    );
+    await client.query("COMMIT");
+    return { reservationId: reservation.rows[0].id, usedBytes: Number(usage.rows[0].used_bytes), quotaBytes: Number(quota.rows[0].quota_bytes) };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
     throw error;
-  }
-  return { usedBytes: Number(reserved.rows[0].used_bytes), quotaBytes: Number(reserved.rows[0].quota_bytes) };
+  } finally { client.release(); }
 }
 
-export async function releaseProjectStorage(pool, { projectId, bytes }) {
-  if (!Number.isInteger(bytes) || bytes <= 0) throw new TypeError("storage_bytes_must_be_positive_integer");
-  const { rows } = await pool.query(
-    "UPDATE project_storage_usage SET used_bytes=GREATEST(0,used_bytes-$2),updated_at=NOW() WHERE project_id=$1 RETURNING used_bytes",
-    [projectId, bytes]
-  );
-  return rows[0] ? Number(rows[0].used_bytes) : null;
+export async function completeProjectStorageReservation(pool, { projectId, reservationId, release = false }) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const reservation = await client.query(
+      "SELECT bytes,status FROM project_storage_reservations WHERE id=$1 AND project_id=$2 FOR UPDATE",
+      [reservationId, projectId]
+    );
+    if (!reservation.rows.length) throw new Error("storage_reservation_not_found");
+    if (reservation.rows[0].status !== "reserved") throw new Error("storage_reservation_already_finalized");
+    if (release) {
+      await client.query(
+        "UPDATE project_storage_usage SET used_bytes=GREATEST(0,used_bytes-$2),updated_at=NOW() WHERE project_id=$1",
+        [projectId, reservation.rows[0].bytes]
+      );
+    }
+    await client.query("UPDATE project_storage_reservations SET status=$2,updated_at=NOW() WHERE id=$1", [reservationId, release ? "released" : "committed"]);
+    const usage = await client.query("SELECT used_bytes FROM project_storage_usage WHERE project_id=$1", [projectId]);
+    await client.query("COMMIT");
+    return { status: release ? "released" : "committed", usedBytes: Number(usage.rows[0]?.used_bytes || 0) };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally { client.release(); }
 }
 
-/** Apply after authentication and project membership checks. */
 export function storageQuotaMiddleware(pool, { getProjectId = (req) => req.params.projectId, getBytes = (req) => Number(req.body?.bytes) } = {}) {
   return async (req, res, next) => {
     try {
