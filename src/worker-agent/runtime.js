@@ -68,7 +68,7 @@ export class ContainerdCliRuntime {
       ];
       const createArgs = ["containers", "create", "--runtime", "io.containerd.runc.v2"];
       for (const label of labels) createArgs.push("--label", label);
-      createArgs.push(id, image, ...argv);
+      createArgs.push(image, id, ...argv);
       await this.#run(createArgs);
       await this.#run(["tasks", "start", id]);
       return { state: "running", containerId: id, image };
