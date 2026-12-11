@@ -17,12 +17,13 @@ export async function storeProjectUpload({ pool, projectId, request, storageRoot
   const directory = path.resolve(storageRoot, projectId);
   const filePath = path.join(directory, objectId);
   let fileCreated = false;
+  let objectInserted = false;
   try {
     await mkdir(directory, { recursive: true, mode: 0o750 });
-    await pipeline(request, createWriteStream(filePath, { flags: "wx", mode: 0o640 }));
     fileCreated = true;
-    const statBytes = (await import("node:fs/promises")).stat(filePath).then((s) => s.size);
-    const actualBytes = await statBytes;
+    await pipeline(request, createWriteStream(filePath, { flags: "wx", mode: 0o640 }));
+    const { stat } = await import("node:fs/promises");
+    const actualBytes = (await stat(filePath)).size;
     if (actualBytes !== declaredBytes) throw new Error("upload_length_mismatch");
     const contentType = String(request.headers["content-type"] || "application/octet-stream").slice(0, 160);
     const filename = String(request.headers["x-file-name"] || "upload").replace(/[\\/\r\n\0]/g, "_").slice(0, 180);
@@ -30,9 +31,11 @@ export async function storeProjectUpload({ pool, projectId, request, storageRoot
       "INSERT INTO project_storage_objects(id,project_id,bytes,content_type,original_name,storage_key) VALUES($1,$2,$3,$4,$5,$6)",
       [objectId, projectId, actualBytes, contentType, filename, `${projectId}/${objectId}`]
     );
+    objectInserted = true;
     await completeProjectStorageReservation(pool, { projectId, reservationId: reservation.reservationId });
     return { id: objectId, bytes: actualBytes, contentType, filename };
   } catch (error) {
+    if (objectInserted) await pool.query("DELETE FROM project_storage_objects WHERE id=$1 AND project_id=$2", [objectId, projectId]).catch(() => {});
     if (fileCreated) await rm(filePath, { force: true }).catch(() => {});
     await completeProjectStorageReservation(pool, { projectId, reservationId: reservation.reservationId, release: true }).catch(() => {});
     throw error;
