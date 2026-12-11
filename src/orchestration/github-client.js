@@ -1,4 +1,6 @@
-import { createHmac, timingSafeEqual } from "node:crypto";\n\nconst API = "https://api.github.com";
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const API = "https://api.github.com";
 
 export class GitHubClient {
   constructor({ token = process.env.GITHUB_TOKEN, appName = "Vortex-Cloud" } = {}) {
