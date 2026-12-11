@@ -17,9 +17,11 @@ export function validateProxyUpstream(value, allowedSuffix = ".vortex.internal")
 }
 
 export class CaddyProxyManager {
-  constructor({ adminUrl = "http://127.0.0.1:2019", email, fetchImpl = fetch }) {
+  constructor({ adminUrl = "http://127.0.0.1:2019", email, controlPlaneDomain = process.env.VORTEX_CLOUD_DOMAIN, controlPlaneUpstream = "127.0.0.1:3000", fetchImpl = fetch }) {
     this.adminUrl = adminUrl.replace(/\/$/, "");
     this.email = email;
+    this.controlPlaneDomain = controlPlaneDomain ? normalizeDomain(controlPlaneDomain) : null;
+    this.controlPlaneUpstream = controlPlaneUpstream;
     this.fetch = fetchImpl;
   }
 
@@ -35,6 +37,13 @@ export class CaddyProxyManager {
       handle: [{ handler: "reverse_proxy", upstreams: [{ dial: upstream.replace(/^http:\/\//, "") }] }],
       terminal: true
     }));
+    if (this.controlPlaneDomain && !unique.has(this.controlPlaneDomain)) {
+      caddyRoutes.push({
+        match: [{ host: [this.controlPlaneDomain] }],
+        handle: [{ handler: "reverse_proxy", upstreams: [{ dial: this.controlPlaneUpstream }] }],
+        terminal: true
+      });
+    }
     const config = {
       admin: { listen: "127.0.0.1:2019" },
       apps: {
