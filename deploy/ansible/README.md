@@ -30,7 +30,7 @@ Create an encrypted vars file with `ansible-vault create deploy/ansible/vault.ym
 - `vortex_auth_secret`, `vortex_master_key`
 - `vortex_operator_emails` (list)
 - OAuth client ID/secret values for enabled providers
-- `vortex_ingress_ipv4` (and optional `vortex_ingress_ipv6`)
+- `vortex_cloud_domain` (the public control-plane hostname), `vortex_acme_email`, and `vortex_ingress_ipv4` (and optional `vortex_ingress_ipv6`)
 - Optional `vortex_dns_provider: cloudflare` and `vortex_cloudflare_api_token`
 - Optional `vortex_worker_token`, `vortex_cloud_url`, and `vortex_allowed_image_registries` when enabling the worker service
 
