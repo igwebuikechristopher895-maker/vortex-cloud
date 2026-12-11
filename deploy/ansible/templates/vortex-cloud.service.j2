@@ -1,0 +1,21 @@
+[Unit]
+Description=Vortex Cloud Control Plane
+After=network-online.target postgresql.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=vortex
+Group=vortex
+WorkingDirectory=/opt/vortex-cloud
+EnvironmentFile=/etc/vortex-cloud.env
+Environment=NODE_ENV=production
+Environment=STORAGE_ROOT=/var/lib/vortex-cloud/objects
+ExecStart=/usr/bin/node /opt/vortex-cloud/src/server.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vortex-cloud /opt/vortex-cloud
+[Install]
+WantedBy=multi-user.target
