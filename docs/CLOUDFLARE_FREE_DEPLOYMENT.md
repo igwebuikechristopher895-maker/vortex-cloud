@@ -14,12 +14,12 @@ Vortex Cloud is adapted for Cloudflare Workers + D1 + static assets. Customer co
 2. Create a D1 database named vortex-cloud.
 3. Copy its database ID into d1_databases[0].database_id in wrangler.jsonc.
 4. Run db/cloudflare-schema.sql in the D1 console.
-5. Create a Cloudflare API token with Workers Scripts: Write permission, scoped to this account.
+5. Create a Cloudflare API token scoped to this account with Workers Scripts: Write and D1: Edit permissions. Use it as the GitHub Actions secret CLOUDFLARE_API_TOKEN and the account ID as CLOUDFLARE_ACCOUNT_ID. Save the D1 ID as CLOUDFLARE_D1_DATABASE_ID.
 6. Add Worker secret CF_API_TOKEN and variable CF_ACCOUNT_ID.
 7. Enable workers.dev and set CF_WORKERS_SUBDOMAIN to the subdomain shown by Cloudflare.
 8. Create a GitHub OAuth App. Its callback URL must be https://YOUR-WORKER-DOMAIN/auth/callback.
 9. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET as Worker secrets.
-10. Deploy the repository with Wrangler after configuring the D1 ID and secrets.
+10. In GitHub repository Settings, add the three secrets above and set the repository Actions variable CLOUDFLARE_DEPLOY_ENABLED to true. The Cloudflare deployment workflow will then apply the D1 schema and deploy the website/API on pushes to main. For a manual run, open Actions and run Deploy Vortex Cloud to Cloudflare Free.
 
 ## Customer deployment
 Each customer project is an ES module with a default fetch handler. Example:
