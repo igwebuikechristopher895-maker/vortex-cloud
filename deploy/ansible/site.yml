@@ -1,0 +1,119 @@
+---
+- name: Provision a Vortex Cloud Linux node
+  hosts: vortex_nodes
+  become: true
+  vars:
+    vortex_repo: "https://github.com/igwebuikechristopher895-maker/vortex-cloud.git"
+    vortex_branch: "main"
+    vortex_root: /opt/vortex-cloud
+    vortex_env_file: /etc/vortex-cloud.env
+    vortex_storage_root: /var/lib/vortex-cloud/objects
+    vortex_control_plane_enabled: true
+    vortex_worker_enabled: false
+    vortex_caddy_enabled: true
+  tasks:
+    - name: Install base packages
+      ansible.builtin.apt:
+        update_cache: true
+        name: [git, ca-certificates, curl, nodejs, npm, postgresql, postgresql-client, containerd, caddy]
+        state: present
+    - name: Enable required services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [postgresql, containerd]
+    - name: Create service account
+      ansible.builtin.user:
+        name: vortex
+        system: true
+        home: /var/lib/vortex
+        shell: /usr/sbin/nologin
+        create_home: true
+    - name: Create application and storage directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: vortex
+        group: vortex
+        mode: "0750"
+      loop: ["{{ vortex_root }}", "{{ vortex_storage_root }}"]
+    - name: Checkout Vortex Cloud from GitHub
+      ansible.builtin.git:
+        repo: "{{ vortex_repo }}"
+        dest: "{{ vortex_root }}"
+        version: "{{ vortex_branch }}"
+        update: true
+        force: false
+      become_user: vortex
+    - name: Install production dependencies
+      ansible.builtin.command: npm install --omit=dev --ignore-scripts
+      args:
+        chdir: "{{ vortex_root }}"
+    - name: Ensure environment file exists
+      ansible.builtin.copy:
+        dest: "{{ vortex_env_file }}"
+        content: "# Populate using Ansible Vault: AUTH_SECRET, DATABASE_URL, OAuth credentials, operator email, DNS provider token, and ingress IPs.\n"
+        force: false
+        owner: root
+        group: root
+        mode: "0600"
+    - name: Install Caddy baseline config
+      ansible.builtin.copy:
+        src: "{{ vortex_root }}/deploy/caddy/Caddyfile"
+        dest: /etc/caddy/Caddyfile
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when: vortex_caddy_enabled
+      notify: Reload Caddy
+    - name: Install control-plane systemd unit
+      ansible.builtin.template:
+        src: templates/vortex-cloud.service.j2
+        dest: /etc/systemd/system/vortex-cloud.service
+        mode: "0644"
+      when: vortex_control_plane_enabled
+      notify: Restart control plane
+    - name: Install worker-agent systemd unit
+      ansible.builtin.template:
+        src: templates/vortex-worker.service.j2
+        dest: /etc/systemd/system/vortex-worker.service
+        mode: "0644"
+      when: vortex_worker_enabled
+      notify: Restart worker agent
+    - name: Enable Caddy
+      ansible.builtin.systemd:
+        name: caddy
+        enabled: true
+        state: started
+      when: vortex_caddy_enabled
+    - name: Enable control plane
+      ansible.builtin.systemd:
+        name: vortex-cloud
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: vortex_control_plane_enabled
+    - name: Enable worker agent
+      ansible.builtin.systemd:
+        name: vortex-worker
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: vortex_worker_enabled
+  handlers:
+    - name: Reload Caddy
+      ansible.builtin.systemd:
+        name: caddy
+        state: reloaded
+    - name: Restart control plane
+      ansible.builtin.systemd:
+        name: vortex-cloud
+        state: restarted
+        daemon_reload: true
+    - name: Restart worker agent
+      ansible.builtin.systemd:
+        name: vortex-worker
+        state: restarted
+        daemon_reload: true
