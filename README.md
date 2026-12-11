@@ -1,46 +1,20 @@
-# ☠ VORTEX CLOUD
+# VORTEX CLOUD
 
-**General-purpose cloud hosting platform.** Host websites, web apps, APIs, backend services, bots, AI applications, databases, educational platforms, and other software—not just bots.
+Vortex Cloud is adapted to **Cloudflare Workers Free** as an edge-application hosting platform.
 
-## Vision
-- 50 TB usable storage target, expandable.
-- 500+ projects target, subject to measured workload capacity.
-- 24/7 availability objective.
-- No monthly start/stop/restart quota.
-- Persistent project data and automatic recovery.
-- Independently operated infrastructure.
+## Included
+- Public website and edge API on Cloudflare Workers.
+- D1 database for customer identities, sessions and project metadata.
+- GitHub OAuth sign-in.
+- Customer console to create projects and deploy JavaScript ES-module HTTP handlers as separate Cloudflare Workers.
+- Per-project URL returned after Cloudflare confirms deployment.
 
-These are engineering targets, not provisioned resources. Actual capacity requires physical machines, disks, power, cooling, and network connectivity.
+## Honest compute boundary
+Workers Free currently publishes 100,000 requests/day, 10 ms CPU per invocation and 128 MB memory per invocation. Cloudflare documents a 100 Worker-script account limit. Vortex reserves 20 script slots for platform services and caps customer projects at 80. Limits are shared and can be reached.
 
-## Architecture
-- **Vortex Core:** identity, API, project metadata, policy and audit.
-- **Vortex Compute:** schedules isolated project workloads.
-- **Vortex Storage:** persistent volumes, object storage, snapshots and backups.
-- **Vortex Recovery:** health checks, reconciliation and safe restart policies.
-- **Vortex Console:** dark black/crimson control panel.
+This is serverless edge compute, not a general-purpose VPS. It does not provide Docker images, containerd, arbitrary Linux processes, persistent background daemons, 16 GB RAM, 4 vCPU, 250 GB disk or guaranteed 24/7 CPU. Former storage and project goals are not provisioned capacity and must not be marketed as such.
 
-## Development status
-Foundation stage. No customer workload execution is enabled yet.
+## Setup
+Follow docs/CLOUDFLARE_FREE_DEPLOYMENT.md. Create the D1 database, apply db/cloudflare-schema.sql, configure Worker secrets and deploy with Wrangler.
 
-## Principles
-- General-purpose workload support.
-- Self-hostable; no Railway, Render or Supabase dependency for hosting.
-- Honest resource accounting; never advertise unprovisioned capacity.
-- Tenant isolation, encrypted secrets, audit trails and tested backups.
-- No monthly restart quota; crash-loop backoff and fair scheduling protect the infrastructure.
-
-## Roadmap
-1. Secure control-plane API and dashboard.
-2. Authentication, roles, project metadata and audit events.
-3. Worker agent and isolated workload runtime.
-4. Persistent storage and backup/restore.
-5. Multi-node scheduling, monitoring and recovery.
-6. Security/load testing and staged Vortex Bot migration.
-
-
-## Authentication
-Auth.js Express is configured for Google and GitHub OAuth. See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) for setup, callback URLs, and required environment variables. OAuth login is not active until provider credentials and AUTH_SECRET are configured on the server.
-
-
-## Accounts and projects
-The next foundation uses PostgreSQL with Auth.js database sessions and a user/project ownership registry. Apply [the identity and projects migration](db/migrations/001_identity_and_projects.sql), configure `DATABASE_URL`, and see [the account setup guide](docs/AUTHENTICATION.md). Project APIs are metadata-only; workload execution is not enabled.
+The original Express/PostgreSQL/containerd backend remains in src/server.js and src/worker-agent/ for possible future self-hosted use; it is not the Cloudflare entrypoint.
