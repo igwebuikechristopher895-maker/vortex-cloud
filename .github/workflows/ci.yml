@@ -43,3 +43,50 @@ jobs:
           python -m pip install --disable-pip-version-check ansible-core
           ansible-galaxy collection install -r deploy/ansible/requirements.yml
           ansible-playbook -i "localhost," --syntax-check deploy/ansible/site.yml
+
+  deploy:
+    name: Deploy to enrolled Vortex node
+    needs: validate
+    if: github.event_name == 'push' && vars.VORTEX_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: vortex-cloud-production-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install Ansible and PostgreSQL collection
+        run: |
+          python -m pip install --disable-pip-version-check ansible-core
+          ansible-galaxy collection install -r deploy/ansible/requirements.yml
+      - name: Configure deployment credentials
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VORTEX_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VORTEX_SSH_KNOWN_HOSTS }}
+          ANSIBLE_INVENTORY: ${{ secrets.VORTEX_ANSIBLE_INVENTORY }}
+          ANSIBLE_VAULT_FILE: ${{ secrets.VORTEX_ANSIBLE_VAULT_FILE }}
+          ANSIBLE_VAULT_PASSWORD: ${{ secrets.VORTEX_ANSIBLE_VAULT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for value in "$SSH_PRIVATE_KEY" "$SSH_KNOWN_HOSTS" "$ANSIBLE_INVENTORY" "$ANSIBLE_VAULT_FILE" "$ANSIBLE_VAULT_PASSWORD"; do
+            test -n "$value" || { echo "A required Vortex deployment secret is missing."; exit 1; }
+          done
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 0600 "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 0600 "$HOME/.ssh/known_hosts"
+          printf '%s\n' "$ANSIBLE_INVENTORY" > inventory.ini
+          printf '%s' "$ANSIBLE_VAULT_FILE" | base64 --decode > deploy/ansible/vault.yml
+          printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$RUNNER_TEMP/ansible-vault-password"
+          chmod 0600 deploy/ansible/vault.yml "$RUNNER_TEMP/ansible-vault-password"
+      - name: Provision and deploy Vortex Cloud
+        env:
+          ANSIBLE_HOST_KEY_CHECKING: "True"
+        run: |
+          ansible-playbook -i inventory.ini deploy/ansible/site.yml \
+            --vault-password-file "$RUNNER_TEMP/ansible-vault-password" \
+            -e @deploy/ansible/vault.yml
