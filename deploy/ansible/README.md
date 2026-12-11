@@ -53,3 +53,15 @@ Uploads use a streamed PUT to `/api/projects/:projectId/storage/objects` with a 
 ## Important operational boundary
 
 The playbook is repeatable, but initial DNS delegation, OAuth app creation, host enrollment, secret entry, router/firewall configuration, and power/network availability still require the operator. Keep the Caddy admin API bound to loopback. Never expose the containerd socket or worker bearer token to tenant workloads.
+
+## Optional GitHub Actions continuous deployment
+
+The CI workflow can deploy automatically after a successful validation when the repository variable `VORTEX_DEPLOY_ENABLED` is set to `true`. Configure these repository secrets first:
+
+- `VORTEX_SSH_PRIVATE_KEY`: private key for the deployment SSH user.
+- `VORTEX_SSH_KNOWN_HOSTS`: pre-verified SSH host-key line(s) for the node; do not disable host-key checking.
+- `VORTEX_ANSIBLE_INVENTORY`: inventory text with a `[vortex_nodes]` group and the host's address and SSH user.
+- `VORTEX_ANSIBLE_VAULT_FILE`: base64-encoded contents of the encrypted Ansible Vault YAML file.
+- `VORTEX_ANSIBLE_VAULT_PASSWORD`: password that decrypts that Vault file.
+
+The deployment job runs only on pushes (not pull requests), waits for CI and tests to pass, and serializes production deployments. Leave the repository variable unset/false until the host, inventory, SSH trust, and Vault secrets have been configured. No credentials are stored in Git.
