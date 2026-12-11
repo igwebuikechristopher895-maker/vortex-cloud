@@ -33,7 +33,15 @@ export class ExecutionEngine {
     });
 
     try {
-      await this.deploymentStore.update(deployment.id, { status: "provisioning" });
+      await this.deploymentStore.update(deployment.id, { status: "provisioning" });\n    if (request.github.workflowId) {
+      await this.github.triggerDeployment({
+        owner: request.github.owner,
+        repo: request.github.repo,
+        workflowId: request.github.workflowId,
+        ref: request.github.ref,
+        inputs: { deployment_mode: request.mode, project_id: request.projectId }
+      });
+    }
       const result = await provider.provision({
         deployment: { ...deployment, mode: request.mode },
         source: { ...source, ref: request.github.ref, workflowId: request.github.workflowId },
