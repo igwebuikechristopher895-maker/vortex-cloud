@@ -52,7 +52,7 @@ export class InfrastructureWorkerConnector {
       const { rows } = await client.query(
         `SELECT id,workload_id,action,payload FROM infrastructure_commands
          WHERE host_id=$1 AND (status='queued' OR (status='leased' AND lease_until < NOW()))
-         ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1`,
+         ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`,
         [hostId]
       );
       if (!rows.length) { await client.query("COMMIT"); return null; }
@@ -77,11 +77,13 @@ export class InfrastructureWorkerConnector {
         [commandId, hostId, success ? "succeeded" : "failed", JSON.stringify(result), errorCode || null]
       );
       if (!cmd.rows.length) throw new Error("Command not found or lease not owned by this host");
-      const { workload_id: workloadId } = cmd.rows[0];
+      const { workload_id: workloadId, action } = cmd.rows[0];
+      const requestedState = success ? (result.state || (action === "stop" ? "stopped" : action === "destroy" ? "deleted" : "running")) : "failed";
+      const safeState = ["queued", "pulling", "creating", "running", "stopped", "failed", "deleted"].includes(requestedState) ? requestedState : "failed";
       await client.query(
         `UPDATE infrastructure_workloads SET observed_state=$2,runtime_metadata=$3::jsonb,last_error=$4,updated_at=NOW()
          WHERE id=$1`,
-        [workloadId, success ? (result.state || "running") : "failed", JSON.stringify(result), errorCode || null]
+        [workloadId, safeState, JSON.stringify(result), errorCode || null]
       );
       await client.query("COMMIT");
       return { accepted: true };
