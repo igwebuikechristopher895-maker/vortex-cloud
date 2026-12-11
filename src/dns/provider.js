@@ -30,9 +30,13 @@ export class CloudflareDnsProvider {
     return body.result;
   }
   async #zone(domain) {
-    const result = await this.#request(`/zones?name=${encodeURIComponent(domain)}&status=active`);
-    if (!result?.length) throw new Error("cloudflare_zone_not_found_or_not_accessible");
-    return result[0].id;
+    const labels = domain.split(".");
+    for (let index = 0; index < labels.length - 1; index++) {
+      const candidate = labels.slice(index).join(".");
+      const result = await this.#request(`/zones?name=${encodeURIComponent(candidate)}&status=active`);
+      if (result?.length) return result[0].id;
+    }
+    throw new Error("cloudflare_zone_not_found_or_not_accessible");
   }
   async ensureRecord({ domain, type, name, content, proxied = false, ttl = 1 }) {
     if (!["TXT","A","AAAA"].includes(type)) throw new Error("unsupported_dns_record_type");
