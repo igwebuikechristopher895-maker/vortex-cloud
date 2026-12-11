@@ -61,10 +61,13 @@ The container ID is deterministically derived from the workload UUID. The agent 
 ## Current limitations and next hardening phase
 
 - The initial adapter uses the containerd CLI rather than a native gRPC client.
-- Resource limits are not yet applied; non-empty resource requests are rejected.
+- CPU and memory limits are now enforced through containerd OCI cgroup settings when `config.resources.cpuMillicores` and `config.resources.memoryMiB` are supplied. PID limits are not currently enforced.
 - No automatic host token rotation endpoint exists yet. Disable the host and enroll a replacement token if credentials are compromised.
 - No image signature verification, per-project namespace isolation, secret broker, or tenant-level quota manager is included yet.
 - A `ctr` process timeout does not guarantee rollback of a partially completed container operation; inspect the host before retrying a failed provision.
 - The API command lease is currently 60 seconds. Very long image pulls or operations may need lease renewal before production use.
 
 Treat this as a controlled single-operator alpha, not production-ready multi-tenant hosting.
+
+
+For resource profiles, tenant storage reservations, custom domains, reverse proxy and automatic TLS setup, see [`RESOURCE_QUOTAS_AND_DOMAINS.md`](./RESOURCE_QUOTAS_AND_DOMAINS.md).
