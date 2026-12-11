@@ -14,7 +14,7 @@ export function buildOciResourceProfile(input = {}, defaults = {}) {
   const cpuQuota = Math.max(1000, Math.floor(cpuMillicores * cpuPeriod / 1000));
   return Object.freeze({
     version: "oci-linux-resources-v1",
-    cpu: { period: cpuPeriod, quota: cpuQuota, shares: Math.max(2, Math.min(262144, Math.floor(cpuMillicores * 1024 / 1000))) },
+    cpu: { period: cpuPeriod, quota: cpuQuota },
     memory: { limit: memoryMiB * 1024 * 1024, swap: memoryMiB * 1024 * 1024 },
     requested: { cpuMillicores, memoryMiB }
   });
