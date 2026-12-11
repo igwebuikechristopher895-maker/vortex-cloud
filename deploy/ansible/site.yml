@@ -11,11 +11,26 @@
     vortex_control_plane_enabled: true
     vortex_worker_enabled: false
     vortex_caddy_enabled: true
+    vortex_db_name: vortex_cloud
+    vortex_db_user: vortex_app
   tasks:
+    - name: Install NodeSource setup script for Node.js 22
+      ansible.builtin.get_url:
+        url: https://deb.nodesource.com/setup_22.x
+        dest: /usr/local/sbin/vortex-nodesource-setup
+        mode: "0755"
+    - name: Configure Node.js 22 repository
+      ansible.builtin.command: bash /usr/local/sbin/vortex-nodesource-setup
+      args:
+        creates: /etc/apt/sources.list.d/nodesource.list
     - name: Install base packages
       ansible.builtin.apt:
         update_cache: true
-        name: [git, ca-certificates, curl, nodejs, npm, postgresql, postgresql-client, containerd, caddy]
+        name: [git, ca-certificates, curl, nodejs, postgresql, postgresql-client, python3-psycopg2, containerd, caddy]
+        state: present
+    - name: Install Python PostgreSQL collection dependencies
+      ansible.builtin.package:
+        name: python3-psycopg2
         state: present
     - name: Enable required services
       ansible.builtin.systemd:
@@ -23,7 +38,7 @@
         enabled: true
         state: started
       loop: [postgresql, containerd]
-    - name: Create service account
+    - name: Create control-plane service account
       ansible.builtin.user:
         name: vortex
         system: true
@@ -38,6 +53,21 @@
         group: vortex
         mode: "0750"
       loop: ["{{ vortex_root }}", "{{ vortex_storage_root }}"]
+    - name: Create PostgreSQL application role
+      community.postgresql.postgresql_user:
+        name: "{{ vortex_db_user }}"
+        password: "{{ vortex_db_password }}"
+        role_attr_flags: LOGIN
+        state: present
+        login_unix_socket: /var/run/postgresql
+      become_user: postgres
+    - name: Create Vortex Cloud database
+      community.postgresql.postgresql_db:
+        name: "{{ vortex_db_name }}"
+        owner: "{{ vortex_db_user }}"
+        state: present
+        login_unix_socket: /var/run/postgresql
+      become_user: postgres
     - name: Checkout Vortex Cloud from GitHub
       ansible.builtin.git:
         repo: "{{ vortex_repo }}"
@@ -50,14 +80,27 @@
       ansible.builtin.command: npm install --omit=dev --ignore-scripts
       args:
         chdir: "{{ vortex_root }}"
-    - name: Ensure environment file exists
-      ansible.builtin.copy:
+      become_user: vortex
+    - name: Render protected control-plane environment
+      ansible.builtin.template:
+        src: templates/vortex-cloud.env.j2
         dest: "{{ vortex_env_file }}"
-        content: "# Populate using Ansible Vault: AUTH_SECRET, DATABASE_URL, OAuth credentials, operator email, DNS provider token, and ingress IPs.\n"
-        force: false
         owner: root
         group: root
         mode: "0600"
+      when: vortex_control_plane_enabled
+    - name: Apply idempotent database migrations
+      ansible.builtin.shell: |
+        set -a
+        . {{ vortex_env_file }}
+        set +a
+        for migration in db/migrations/001_base_schema.sql db/migrations/002_infrastructure_workers.sql db/migrations/003_tenant_storage_domains.sql db/migrations/004_storage_objects.sql; do
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+        done
+      args:
+        chdir: "{{ vortex_root }}"
+        executable: /bin/bash
+      when: vortex_control_plane_enabled
     - name: Install Caddy baseline config
       ansible.builtin.copy:
         src: "{{ vortex_root }}/deploy/caddy/Caddyfile"
@@ -75,7 +118,15 @@
         mode: "0644"
       when: vortex_control_plane_enabled
       notify: Restart control plane
-    - name: Install worker-agent systemd unit
+    - name: Render Worker Agent environment when enabled
+      ansible.builtin.template:
+        src: templates/vortex-worker.env.j2
+        dest: /etc/vortex-worker.env
+        owner: root
+        group: root
+        mode: "0600"
+      when: vortex_worker_enabled
+    - name: Install Worker Agent systemd unit
       ansible.builtin.template:
         src: templates/vortex-worker.service.j2
         dest: /etc/systemd/system/vortex-worker.service
@@ -95,7 +146,7 @@
         state: started
         daemon_reload: true
       when: vortex_control_plane_enabled
-    - name: Enable worker agent
+    - name: Enable Worker Agent
       ansible.builtin.systemd:
         name: vortex-worker
         enabled: true
