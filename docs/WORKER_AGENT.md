@@ -26,9 +26,11 @@ The agent intentionally does not support arbitrary bind mounts, privileged conta
 
 ## Install as a service
 
-From a checked-out copy of this repository:
+From a checked-out copy of this repository, install the application files at the path used by the systemd unit:
 
 ```sh
+sudo install -d -m 0755 /opt/vortex-cloud
+sudo cp -a . /opt/vortex-cloud/
 sudo useradd --system --home /var/lib/vortex-worker --shell /usr/sbin/nologin vortex-worker
 sudo install -d -m 0750 -o root -g vortex-worker /etc/vortex-worker
 sudo install -m 0600 deploy/worker-agent/vortex-worker.env.example /etc/vortex-worker/worker.env
