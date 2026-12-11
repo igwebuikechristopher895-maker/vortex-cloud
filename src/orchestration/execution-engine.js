@@ -23,7 +23,7 @@ export class ExecutionEngine {
       ? decryptSecretBundle(request.encryptedSecrets)
       : {};
 
-    const deployment = await this.deploymentStore.create({
+    if (request.github.workflowId) {\n      await this.github.triggerDeployment({\n        owner: request.github.owner,\n        repo: request.github.repo,\n        workflowId: request.github.workflowId,\n        ref: request.github.ref,\n        inputs: { deployment_mode: request.mode, project_id: request.projectId }\n      });\n    }\n\n    const deployment = await this.deploymentStore.create({
       projectId: request.projectId,
       mode: request.mode,
       providerId: provider.id(),
