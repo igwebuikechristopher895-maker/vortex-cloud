@@ -337,12 +337,37 @@ app.get("/api/platform", (_req, res) => {
   });
 });
 
-// Never expose provider tokens or internal account records.
+// Never expose provider tokens or internal account records. Owner status is
+// granted only by the server-side operator allowlist, never by OAuth provider choice.
 app.get("/api/me", requireUser, async (_req, res) => {
   const user = res.locals.session.user;
+  const operators = (process.env.VORTEX_OPERATOR_EMAILS || "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
+  const isOwner = Boolean(user.email && operators.includes(String(user.email).toLowerCase()));
+  let allocation = null;
+  if (isOwner) {
+    const storageBytes = 250 * 1024 ** 3;
+    const { rows } = await pool.query(
+      `INSERT INTO account_resource_quotas(user_id,storage_bytes,memory_mib,cpu_millicores)
+       VALUES($1,$2,16384,4000)
+       ON CONFLICT(user_id) DO UPDATE SET storage_bytes=EXCLUDED.storage_bytes,
+         memory_mib=EXCLUDED.memory_mib,cpu_millicores=EXCLUDED.cpu_millicores
+       RETURNING storage_bytes,memory_mib,cpu_millicores`,
+      [user.id, storageBytes]
+    );
+    allocation = {
+      storageBytes: Number(rows[0].storage_bytes),
+      storageGiB: Number(rows[0].storage_bytes) / (1024 ** 3),
+      memoryMiB: Number(rows[0].memory_mib),
+      memoryGiB: Number(rows[0].memory_mib) / 1024,
+      cpuMillicores: Number(rows[0].cpu_millicores),
+      vCPU: Number(rows[0].cpu_millicores) / 1000
+    };
+  }
   res.set("Cache-Control", "no-store");
   res.json({
     authenticated: true,
+    role: isOwner ? "owner" : "customer",
+    allocation,
     user: { id: user.id, name: user.name ?? null, email: user.email ?? null, image: user.image ?? null }
   });
 });
