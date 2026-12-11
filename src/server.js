@@ -6,9 +6,14 @@ import { ExpressAuth, getSession } from "@auth/express";
 import { authConfig } from "./auth.js";
 import { pool } from "./db.js";
 import { InfrastructureWorkerConnector } from "./orchestration/worker-connector.js";
+import { storageQuotaMiddleware } from "./storage/quota.js";
+import { CaddyProxyManager } from "./proxy/caddy-manager.js";
+import { ProjectDomainService } from "./domains/domain-service.js";
 
 const app = express();
 const workers = new InfrastructureWorkerConnector({ pool });
+const proxy = new CaddyProxyManager({ adminUrl: process.env.CADDY_ADMIN_URL || "http://127.0.0.1:2019", email: process.env.ACME_EMAIL });
+const domains = new ProjectDomainService({ pool, proxy });
 const port = Number(process.env.PORT || 3000);
 const root = path.dirname(fileURLToPath(import.meta.url));
 const allowedProjectTypes = new Set([
@@ -149,6 +154,109 @@ app.post("/api/worker/commands/:commandId/result", requireWorker, async (req, re
     if (error.message === "Command not found or lease not owned by this host") return res.status(404).json({ error: "command_not_found_or_not_leased" });
     console.error("Worker result report failed:", error);
     return res.status(503).json({ error: "command_result_failed" });
+  }
+});
+
+
+async function requireProjectMember(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      "SELECT role FROM project_members WHERE project_id=$1 AND user_id=$2",
+      [req.params.projectId, res.locals.session.user.id]
+    );
+    if (!rows.length) return res.status(404).json({ error: "project_not_found" });
+    req.projectRole = rows[0].role;
+    return next();
+  } catch (error) {
+    console.error("Project membership check failed:", error);
+    return res.status(503).json({ error: "project_access_check_failed" });
+  }
+}
+
+// Storage quotas are reserved atomically before accepting bytes. Upload handlers
+// must release the reservation if the subsequent object write fails.
+app.post("/api/projects/:projectId/storage/reservations", requireUser, requireProjectMember,
+  storageQuotaMiddleware(pool),
+  (req, res) => res.status(201).json({ reservedBytes: req.storageReservationBytes, ...req.storageReservation })
+);
+
+app.put("/api/operator/projects/:projectId/storage-quota", requireUser, requireOperator, async (req, res) => {
+  const quotaBytes = req.body?.quotaBytes;
+  if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 0) return res.status(400).json({ error: "invalid_quota_bytes" });
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO project_storage_quotas(project_id,quota_bytes) VALUES($1,$2)
+       ON CONFLICT(project_id) DO UPDATE SET quota_bytes=EXCLUDED.quota_bytes,updated_at=NOW()
+       RETURNING project_id,quota_bytes`,
+      [req.params.projectId, quotaBytes]
+    );
+    return res.json({ quota: rows[0] });
+  } catch (error) {
+    console.error("Storage quota update failed:", error);
+    return res.status(503).json({ error: "storage_quota_update_failed" });
+  }
+});
+
+app.get("/api/projects/:projectId/storage", requireUser, requireProjectMember, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT COALESCE(u.used_bytes,0) AS used_bytes,q.quota_bytes
+       FROM project_storage_quotas q LEFT JOIN project_storage_usage u USING(project_id)
+       WHERE q.project_id=$1`,
+      [req.params.projectId]
+    );
+    if (!rows.length) return res.status(404).json({ error: "storage_quota_not_configured" });
+    return res.json({ usedBytes: Number(rows[0].used_bytes), quotaBytes: Number(rows[0].quota_bytes) });
+  } catch (error) {
+    console.error("Storage usage lookup failed:", error);
+    return res.status(503).json({ error: "storage_usage_unavailable" });
+  }
+});
+
+// Custom domains require a DNS TXT proof before Caddy receives a route.
+// The custom domain's A/AAAA records must point at the Vortex ingress IP.
+app.post("/api/projects/:projectId/domains", requireUser, requireProjectMember, async (req, res) => {
+  try {
+    const result = await domains.add({
+      projectId: req.params.projectId, domain: req.body?.domain,
+      upstream: req.body?.upstream, createdBy: res.locals.session.user.id
+    });
+    res.set("Cache-Control", "no-store");
+    return res.status(201).json(result);
+  } catch (error) {
+    if (["invalid_domain","invalid_proxy_upstream","proxy_upstream_not_allowed","domain_already_claimed"].includes(error.message)) {
+      return res.status(400).json({ error: error.message });
+    }
+    console.error("Domain registration failed:", error);
+    return res.status(503).json({ error: "domain_registration_failed" });
+  }
+});
+
+app.post("/api/projects/:projectId/domains/:domain/verify", requireUser, requireProjectMember, async (req, res) => {
+  try {
+    const result = await domains.verify({ projectId: req.params.projectId, domain: req.params.domain });
+    return res.json(result);
+  } catch (error) {
+    if (["invalid_domain","pending_domain_not_found","domain_verification_record_not_found","domain_verification_failed"].includes(error.message)) {
+      return res.status(400).json({ error: error.message });
+    }
+    console.error("Domain verification or proxy reload failed:", error);
+    return res.status(503).json({ error: "domain_activation_failed", message: "Check DNS and reverse proxy availability, then retry verification." });
+  }
+});
+
+app.get("/api/projects/:projectId/domains", requireUser, requireProjectMember, async (req, res) => {
+  try { return res.json({ domains: await domains.list(req.params.projectId) }); }
+  catch (error) { console.error("Domain list failed:", error); return res.status(503).json({ error: "domain_list_unavailable" }); }
+});
+
+app.delete("/api/projects/:projectId/domains/:domain", requireUser, requireProjectMember, async (req, res) => {
+  try {
+    const removed = await domains.remove({ projectId: req.params.projectId, domain: req.params.domain });
+    return removed ? res.status(204).end() : res.status(404).json({ error: "domain_not_found" });
+  } catch (error) {
+    console.error("Domain removal failed:", error);
+    return res.status(503).json({ error: "domain_removal_failed" });
   }
 });
 
