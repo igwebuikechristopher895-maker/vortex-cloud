@@ -7,13 +7,15 @@ import { authConfig } from "./auth.js";
 import { pool } from "./db.js";
 import { InfrastructureWorkerConnector } from "./orchestration/worker-connector.js";
 import { storageQuotaMiddleware, completeProjectStorageReservation } from "./storage/quota.js";
+import { storeProjectUpload } from "./storage/upload.js";
+import { createDnsProviderFromEnv } from "./dns/provider.js";
 import { CaddyProxyManager } from "./proxy/caddy-manager.js";
 import { ProjectDomainService } from "./domains/domain-service.js";
 
 const app = express();
 const workers = new InfrastructureWorkerConnector({ pool });
 const proxy = new CaddyProxyManager({ adminUrl: process.env.CADDY_ADMIN_URL || "http://127.0.0.1:2019", email: process.env.ACME_EMAIL });
-const domains = new ProjectDomainService({ pool, proxy });
+const domains = new ProjectDomainService({ pool, proxy, dnsProvider: createDnsProviderFromEnv() });
 const port = Number(process.env.PORT || 3000);
 const root = path.dirname(fileURLToPath(import.meta.url));
 const allowedProjectTypes = new Set([
@@ -172,6 +174,33 @@ async function requireProjectMember(req, res, next) {
     return res.status(503).json({ error: "project_access_check_failed" });
   }
 }
+
+// Stream uploads to persistent disk only after an atomic quota reservation succeeds.
+app.put("/api/projects/:projectId/storage/objects", requireUser, requireProjectMember, async (req, res) => {
+  try {
+    const object = await storeProjectUpload({ pool, projectId: req.params.projectId, request: req });
+    return res.status(201).json({ object });
+  } catch (error) {
+    if (error.status === 403) return res.status(403).json({ error: "storage_quota_exceeded", ...error.details });
+    if (error.status === 413) return res.status(413).json({ error: error.message });
+    if (error.message === "storage_quota_not_configured") return res.status(503).json({ error: error.message });
+    if (error.message === "upload_length_mismatch") return res.status(400).json({ error: error.message });
+    console.error("Project file upload failed:", error);
+    return res.status(503).json({ error: "storage_upload_failed" });
+  }
+});
+app.get("/api/projects/:projectId/storage/objects", requireUser, requireProjectMember, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      "SELECT id,bytes,content_type,original_name,created_at FROM project_storage_objects WHERE project_id=$1 ORDER BY created_at DESC LIMIT 500",
+      [req.params.projectId]
+    );
+    return res.json({ objects: rows });
+  } catch (error) {
+    console.error("Storage object list failed:", error);
+    return res.status(503).json({ error: "storage_object_list_unavailable" });
+  }
+});
 
 // Storage quotas are reserved atomically before accepting bytes. Upload handlers
 // must release the reservation if the subsequent object write fails.
