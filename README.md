@@ -36,3 +36,7 @@ Foundation stage. No customer workload execution is enabled yet.
 4. Persistent storage and backup/restore.
 5. Multi-node scheduling, monitoring and recovery.
 6. Security/load testing and staged Vortex Bot migration.
+
+
+## Authentication
+Auth.js Express is configured for Google and GitHub OAuth. See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) for setup, callback URLs, and required environment variables. OAuth login is not active until provider credentials and AUTH_SECRET are configured on the server.
