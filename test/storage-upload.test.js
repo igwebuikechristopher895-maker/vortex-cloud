@@ -14,6 +14,7 @@ function createPool({ quotaBytes = 10 } = {}) {
   const client = {
     async query(sql, params = []) {
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+      if (sql.includes("SELECT owner_user_id FROM projects")) return { rows: [] };
       if (sql.includes("SELECT quota_bytes FROM project_storage_quotas")) {
         return { rows: [{ quota_bytes: String(quotaBytes) }] };
       }
