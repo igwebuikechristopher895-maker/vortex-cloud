@@ -1,4 +1,4 @@
-const API = "https://api.github.com";
+import { createHmac, timingSafeEqual } from "node:crypto";\n\nconst API = "https://api.github.com";
 
 export class GitHubClient {
   constructor({ token = process.env.GITHUB_TOKEN, appName = "Vortex-Cloud" } = {}) {
@@ -66,15 +66,8 @@ export class GitHubClient {
 }
 
 export function verifyGitHubWebhook(rawBody, signatureHeader, secret) {
-  if (!Buffer.isBuffer(rawBody) || !signatureHeader || !secret) return false;
-  const { createHmac, timingSafeEqual } = awaitlessCrypto();
+  if (!Buffer.isBuffer(rawBody) || typeof signatureHeader !== "string" || !secret) return false;
   const expected = Buffer.from(`sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`);
   const supplied = Buffer.from(signatureHeader);
   return expected.length === supplied.length && timingSafeEqual(expected, supplied);
 }
-
-function awaitlessCrypto() {
-  // Static import-free helper keeps this module synchronous for webhook middleware.
-  return cryptoModule;
-}
-import * as cryptoModule from "node:crypto";
