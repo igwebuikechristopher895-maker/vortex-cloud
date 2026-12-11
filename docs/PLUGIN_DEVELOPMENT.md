@@ -73,3 +73,18 @@ The host agent initiates outbound HTTPS requests using its host-scoped bearer to
 - `POST /api/worker/commands/:commandId/result`
 
 Tokens are stored as SHA-256 hashes and returned only once. Commands are leased transactionally from PostgreSQL. Run the host agent as a separate, unprivileged service with access to the local containerd socket; do not expose containerd's socket over the network or mount it into tenant containers. Enforce host firewalling, TLS, resource quotas, image provenance, per-tenant isolation, and secret injection from a host-side secret store. The current worker API queues commands; an actual host agent that translates commands into containerd operations must be installed on each physical machine before workloads can run.
+
+To route the execution engine through an enrolled physical host, instantiate the worker-backed provider and register it with the same plugin registry:
+
+```js
+import { PluginRegistry } from "../src/orchestration/plugin-registry.js";
+import { InfrastructureWorkerConnector } from "../src/orchestration/worker-connector.js";
+import { InfrastructureWorkerProvider } from "../src/orchestration/infrastructure-worker-provider.js";
+
+const connector = new InfrastructureWorkerConnector({ pool });
+const plugins = new PluginRegistry();
+plugins.registerCompute(new InfrastructureWorkerProvider({ connector, hostId }));
+const engine = new ExecutionEngine({ plugins, github, deploymentStore, audit });
+```
+
+Provisioning returns a queued deployment while the host agent claims and executes the durable command. The execution engine must preserve that queued state until the worker reports its observed runtime state.
