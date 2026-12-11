@@ -420,6 +420,14 @@ app.post("/api/projects", requireUser, async (req, res) => {
       "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')",
       [project.id, res.locals.session.user.id]
     );
+    // Give owner projects the account's storage ceiling; the upload path also
+    // enforces the shared account-wide ceiling across every owned project.
+    await client.query(
+      `INSERT INTO project_storage_quotas(project_id,quota_bytes)
+       SELECT $1,storage_bytes FROM account_resource_quotas WHERE user_id=$2
+       ON CONFLICT(project_id) DO NOTHING`,
+      [project.id, res.locals.session.user.id]
+    );
     await client.query(
       "INSERT INTO audit_events (actor_user_id, event_type, resource_type, resource_id, metadata) VALUES ($1, 'project.created', 'project', $2, jsonb_build_object('project_type', $3))",
       [res.locals.session.user.id, project.id, projectType]
