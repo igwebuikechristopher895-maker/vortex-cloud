@@ -92,3 +92,15 @@ test("containerd provider provisions a persistent task using injected adapter", 
   assert.equal(result.providerResourceId, "task-1");
   assert.deepEqual(calls, ["pullImage", "createContainer", "createTask", "startTask"]);
 });
+
+import { createWorkerToken, verifyWorkerToken } from "../src/orchestration/worker-connector.js";
+import { createHash } from "node:crypto";
+
+test("physical worker credentials are random, prefixed, and hash-verifiable", () => {
+  const token = createWorkerToken();
+  const hash = createHash("sha256").update(token).digest("hex");
+  assert.match(token, /^vtxw_[A-Za-z0-9_-]+$/);
+  assert.equal(verifyWorkerToken(token, hash), true);
+  assert.equal(verifyWorkerToken(token + "x", hash), false);
+  assert.equal(verifyWorkerToken("invalid", hash), false);
+});
