@@ -6,9 +6,12 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check src/auth.js && node --check src/db.js && node --check src/orchestration/contracts.js && node --check src/orchestration/provider-registry.js && node --check src/orchestration/github-client.js && node --check src/orchestration/secrets.js && node --check src/orchestration/execution-engine.js && node --check src/orchestration/scheduler.js && node --check src/orchestration/webhook.js && node --check src/orchestration/integration-registry.js && node --check src/orchestration/plugin-registry.js && node --check src/orchestration/containerd-provider.js && node --check src/orchestration/worker-connector.js && node --check src/orchestration/infrastructure-worker-provider.js && node --check src/worker-agent/agent.js && node --check src/worker-agent/runtime.js && node --check src/worker-agent/main.js && node --check src/worker-agent/oci-profile.js && node --check src/storage/quota.js && node --check src/proxy/caddy-manager.js && node --check src/domains/domain-service.js && node --check src/dns/provider.js && node --check src/storage/upload.js",
+    "check": "node --check src/cloudflare-worker.js && node --check src/server.js && node --check src/auth.js && node --check src/db.js && node --check src/orchestration/contracts.js && node --check src/orchestration/provider-registry.js && node --check src/orchestration/github-client.js && node --check src/orchestration/secrets.js && node --check src/orchestration/execution-engine.js && node --check src/orchestration/scheduler.js && node --check src/orchestration/webhook.js && node --check src/orchestration/integration-registry.js && node --check src/orchestration/plugin-registry.js && node --check src/orchestration/containerd-provider.js && node --check src/orchestration/worker-connector.js && node --check src/orchestration/infrastructure-worker-provider.js && node --check src/worker-agent/agent.js && node --check src/worker-agent/runtime.js && node --check src/worker-agent/main.js && node --check src/worker-agent/oci-profile.js && node --check src/storage/quota.js && node --check src/proxy/caddy-manager.js && node --check src/domains/domain-service.js && node --check src/dns/provider.js && node --check src/storage/upload.js",
     "test": "node --test",
-    "start:worker": "node src/worker-agent/main.js"
+    "start:worker": "node src/worker-agent/main.js",
+    "cf:dev": "npx wrangler dev",
+    "cf:deploy": "npx wrangler deploy",
+    "cf:d1:migrate": "npx wrangler d1 execute vortex-cloud --remote --file=db/cloudflare-schema.sql"
   },
   "dependencies": {
     "@auth/express": "^0.12.3",
