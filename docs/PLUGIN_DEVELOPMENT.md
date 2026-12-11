@@ -57,3 +57,19 @@ Never import code directly from a user-supplied URL, execute uploaded source wit
 ## Safety and content handling
 
 The plugin system is an integration boundary, not a way to bypass platform rules. Modules may retrieve data from authorized APIs, but data must still pass applicable safety, privacy, copyright, and platform-policy checks before being displayed or acted on. Apply per-tenant scopes, data minimization, rate limits, output validation, and redaction. The registry does not disable or suppress content safeguards.
+
+
+## Physical compute host enrollment
+
+Apply `db/migrations/002_infrastructure_workers.sql`. Set `VORTEX_OPERATOR_EMAILS` to a comma-separated allowlist of operator account emails. Operators authenticate with their normal Vortex Cloud session and use:
+- `POST /api/operator/hosts` to enroll a host (the bearer token is shown once).
+- `GET /api/operator/hosts` and `PATCH /api/operator/hosts/:hostId` to inspect or disable/re-enable a host.
+- `POST /api/operator/hosts/:hostId/workloads` to queue provision/start/stop/restart/destroy operations.
+- `GET /api/operator/hosts/:hostId/workloads` to inspect runtime state.
+
+The host agent initiates outbound HTTPS requests using its host-scoped bearer token:
+- `POST /api/worker/heartbeat`
+- `POST /api/worker/commands/next`
+- `POST /api/worker/commands/:commandId/result`
+
+Tokens are stored as SHA-256 hashes and returned only once. Commands are leased transactionally from PostgreSQL. Run the host agent as a separate, unprivileged service with access to the local containerd socket; do not expose containerd's socket over the network or mount it into tenant containers. Enforce host firewalling, TLS, resource quotas, image provenance, per-tenant isolation, and secret injection from a host-side secret store. The current worker API queues commands; an actual host agent that translates commands into containerd operations must be installed on each physical machine before workloads can run.
