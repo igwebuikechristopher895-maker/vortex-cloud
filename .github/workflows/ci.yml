@@ -35,6 +35,9 @@ jobs:
           test -s db/migrations/004_storage_objects.sql
           test -s src/dns/provider.js
           test -s src/storage/upload.js
+          test -s test/storage-upload.test.js
+          grep -q 'app.get("/api/ready"' src/server.js
+          grep -q 'api/ready' deploy/ansible/site.yml
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"

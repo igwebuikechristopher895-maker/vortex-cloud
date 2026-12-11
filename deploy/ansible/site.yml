@@ -86,11 +86,13 @@
         update: true
         force: false
       become_user: vortex
+      notify: Restart control plane
     - name: Install production dependencies
       ansible.builtin.command: npm install --omit=dev --ignore-scripts
       args:
         chdir: "{{ vortex_root }}"
       become_user: vortex
+      notify: Restart control plane
     - name: Render protected control-plane environment
       ansible.builtin.template:
         src: templates/vortex-cloud.env.j2
@@ -162,6 +164,26 @@
         state: started
         daemon_reload: true
       when: vortex_worker_enabled
+    - name: Apply pending service restarts before checking readiness
+      ansible.builtin.meta: flush_handlers
+    - name: Wait for the control-plane HTTP listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 3000
+        delay: 2
+        timeout: 90
+      when: vortex_control_plane_enabled
+    - name: Verify control-plane and PostgreSQL readiness
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/ready
+        method: GET
+        status_code: 200
+        return_content: true
+      register: vortex_ready
+      retries: 12
+      delay: 5
+      until: vortex_ready.status == 200 and vortex_ready.json.status == "ready"
+      when: vortex_control_plane_enabled
   handlers:
     - name: Reload Caddy
       ansible.builtin.systemd:

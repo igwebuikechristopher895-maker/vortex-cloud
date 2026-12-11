@@ -306,6 +306,16 @@ app.delete("/api/projects/:projectId/domains/:domain", requireUser, requireProje
   }
 });
 
+app.get("/api/ready", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    return res.json({ service: "vortex-cloud-control-plane", status: "ready", database: "connected" });
+  } catch (error) {
+    console.error("Readiness check failed:", error);
+    return res.status(503).json({ service: "vortex-cloud-control-plane", status: "not_ready", database: "unavailable" });
+  }
+});
+
 app.get("/api/health", (_req, res) => {
   res.json({
     service: "vortex-cloud-control-plane",
