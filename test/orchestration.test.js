@@ -42,3 +42,53 @@ test("dual mode scheduler selects serverless and persistent providers", () => {
   assert.equal(scheduler.plan({ mode: "persistent", projectId: "p2" }).providerId, "containers");
   assert.throws(() => scheduler.plan({ mode: "serverless", projectId: "p3" }));
 });
+
+import { IntegrationRegistry } from "../src/orchestration/integration-registry.js";
+import { PluginRegistry } from "../src/orchestration/plugin-registry.js";
+import { ContainerdProvider } from "../src/orchestration/containerd-provider.js";
+
+test("integration registry invokes declared HTTPS endpoints through bounded fetch helper", async () => {
+  let requested;
+  const integrations = new IntegrationRegistry({
+    fetchImpl: async (url, options) => {
+      requested = { url: String(url), options };
+      return { ok: true, headers: { get: () => "15" }, text: async () => '{"items":[1,2]}' };
+    }
+  });
+  integrations.register({
+    id: "sample-api", version: "1.0.0",
+    endpoints: [{ name: "items", method: "GET", url: "https://api.example.com/items", allowedHosts: ["api.example.com"] }]
+  }, { invoke: ({ fetchJson }) => fetchJson({ query: { page: 2 } }) });
+  assert.deepEqual(await integrations.invoke({ moduleId: "sample-api", endpointName: "items" }), { items: [1, 2] });
+  assert.match(requested.url, /page=2/);
+  assert.equal(requested.options.redirect, "error");
+  assert.throws(() => integrations.register({
+    id: "unsafe-api", version: "1", endpoints: [{ name: "local", url: "http://127.0.0.1" }]
+  }, { invoke: async () => null }), /public HTTPS/);
+});
+
+test("unified plugin registry registers containerd compute provider and API integrations", () => {
+  const client = {};
+  const plugins = new PluginRegistry();
+  plugins.registerCompute(new ContainerdProvider({ client }));
+  plugins.registerIntegration({
+    id: "catalog-api", version: "1.0.0",
+    endpoints: [{ name: "catalog", url: "https://catalog.example.com/api" }]
+  }, { invoke: async () => ({ ok: true }) });
+  assert.equal(plugins.providers.get("containerd").id(), "containerd");
+  assert.deepEqual(plugins.list().integrations.map((item) => item.id), ["catalog-api"]);
+});
+
+test("containerd provider provisions a persistent task using injected adapter", async () => {
+  const calls = [];
+  const client = Object.fromEntries(["pullImage", "createContainer", "createTask", "startTask"].map((name) => [
+    name, async (args) => { calls.push(name); return name === "createContainer" ? { id: "ctr-1" } : name === "createTask" ? { id: "task-1" } : {}; }
+  ]));
+  const provider = new ContainerdProvider({ client });
+  const result = await provider.provision({
+    deployment: { id: "dep-1", projectId: "proj-1", mode: "persistent" },
+    source: {}, secrets: { TOKEN: "runtime-only" }, config: { image: "registry.example.com/bot:v1" }
+  });
+  assert.equal(result.providerResourceId, "task-1");
+  assert.deepEqual(calls, ["pullImage", "createContainer", "createTask", "startTask"]);
+});
