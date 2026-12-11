@@ -11,8 +11,8 @@ export class InfrastructureWorkerProvider {
   capabilities() { return [PROVIDER_CAPABILITIES.LONG_RUNNING, PROVIDER_CAPABILITIES.CONTAINERS]; }
   async provision({ deployment, config = {} }) {
     const image = config.image;
-    if (typeof image !== "string" || (!image.includes(":") && !image.includes("@sha256:"))) {
-      throw new Error("Worker workloads require a pinned container image");
+    if (typeof image !== "string" || !/@sha256:[a-f0-9]{64}$/i.test(image)) {
+      throw new Error("Worker workloads require an immutable SHA-256 image digest");
     }
     const result = await this.connector.enqueueWorkloadAction({
       hostId: this.hostId,
