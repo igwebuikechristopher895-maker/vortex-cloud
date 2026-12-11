@@ -103,8 +103,8 @@ app.get("/api/operator/hosts/:hostId/workloads", requireUser, requireOperator, a
 app.post("/api/operator/hosts/:hostId/workloads", requireUser, requireOperator, async (req, res) => {
   const { action, workloadId, projectId, name, image, config } = req.body || {};
   if (!["provision", "start", "stop", "restart", "destroy"].includes(action)) return res.status(400).json({ error: "invalid_workload_action" });
-  if (action === "provision" && (!name || !image || !String(image).includes(":") && !String(image).includes("@sha256:"))) {
-    return res.status(400).json({ error: "provision_requires_name_and_pinned_image" });
+  if (action === "provision" && (!name || typeof image !== "string" || !/@sha256:[a-f0-9]{64}$/i.test(image))) {
+    return res.status(400).json({ error: "provision_requires_name_and_immutable_sha256_image" });
   }
   if (action !== "provision" && !workloadId) return res.status(400).json({ error: "workload_id_required" });
   try {
