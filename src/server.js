@@ -365,7 +365,7 @@ app.get("/api/me", requireUser, async (_req, res) => {
   const isOwner = Boolean(user.email && operators.includes(String(user.email).toLowerCase()));
   let allocation = null;
   if (isOwner) {
-    const storageBytes = 250 * 1024 ** 3;
+    const storageBytes = 250_000_000_000;
     const { rows } = await pool.query(
       `INSERT INTO account_resource_quotas(user_id,storage_bytes,memory_mib,cpu_millicores)
        VALUES($1,$2,16384,4000)
@@ -376,7 +376,7 @@ app.get("/api/me", requireUser, async (_req, res) => {
     );
     allocation = {
       storageBytes: Number(rows[0].storage_bytes),
-      storageGiB: Number(rows[0].storage_bytes) / (1024 ** 3),
+      storageGB: Number(rows[0].storage_bytes) / 1_000_000_000,
       memoryMiB: Number(rows[0].memory_mib),
       memoryGiB: Number(rows[0].memory_mib) / 1024,
       cpuMillicores: Number(rows[0].cpu_millicores),
