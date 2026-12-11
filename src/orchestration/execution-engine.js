@@ -59,7 +59,7 @@ export class ExecutionEngine {
         }
       }
       const completed = await this.deploymentStore.update(deployment.id, {
-        status: "running",
+        status: result.status === "queued" ? "queued" : "running",
         providerResourceId: result.providerResourceId,
         providerMetadata: result.containerId ? { containerId: result.containerId } : undefined,
         url: result.url || null
