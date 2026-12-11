@@ -115,7 +115,7 @@
       when: vortex_control_plane_enabled
     - name: Install Caddy baseline config
       ansible.builtin.template:
-        src: "{{ vortex_root }}/deploy/caddy/Caddyfile"
+        src: ../caddy/Caddyfile
         dest: /etc/caddy/Caddyfile
         owner: root
         group: root
@@ -182,7 +182,7 @@
       register: vortex_ready
       retries: 12
       delay: 5
-      until: vortex_ready.status == 200 and vortex_ready.json.status == "ready"
+      until: vortex_ready is succeeded and vortex_ready.status == 200 and vortex_ready.json.status == "ready"
       when: vortex_control_plane_enabled
   handlers:
     - name: Reload Caddy
