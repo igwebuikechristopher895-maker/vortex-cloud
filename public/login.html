@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909"><title>Enter Vortex Cloud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Share+Tech+Mono&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<style>
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0,#401018,transparent 55%),#090909}
+.auth-card{width:min(100%,440px);padding:34px;border:1px solid #64232c;background:#120e0f;box-shadow:0 20px 80px #000a;text-align:center}
+.auth-skull{font-size:54px;color:#e51c2d;text-shadow:0 0 30px #9b0612}
+.auth-title{font:48px Creepster;letter-spacing:3px;margin:5px 0}
+.auth-copy{color:#b7a5a5;margin:0 0 25px}
+.oauth-btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px;margin:12px 0;background:#1c1516;border:1px solid #573039;color:#fff;text-decoration:none;font:14px 'Share Tech Mono';cursor:pointer}
+.oauth-btn:hover{border-color:#e12a39;background:#2b1418}
+.auth-note{font:10px 'Share Tech Mono';line-height:1.7;color:#8e7e7e;margin-top:24px}
+.auth-error{color:#ff6670;font:12px 'Share Tech Mono';min-height:18px}
+</style></head>
+<body><main class="auth-wrap"><section class="auth-card">
+<div class="auth-skull">☠</div><h1 class="auth-title">ENTER THE VORTEX</h1>
+<p class="auth-copy">Sign in to command your projects.</p>
+<div id="auth-error" class="auth-error" role="status"></div>
+<button class="oauth-btn" data-provider="google"><span>G</span> CONTINUE WITH GOOGLE</button>
+<button class="oauth-btn" data-provider="github"><span>⌘</span> CONTINUE WITH GITHUB</button>
+<p class="auth-note">SECURE OAUTH SIGN-IN · VORTEX CLOUD WILL NOT SEE YOUR PROVIDER PASSWORD.</p>
+</section></main>
+<script>
+const errorBox=document.getElementById("auth-error");
+async function beginOAuth(provider){
+  errorBox.textContent="";
+  try{
+    const csrfResponse=await fetch("/auth/csrf",{credentials:"same-origin",cache:"no-store"});
+    if(!csrfResponse.ok) throw new Error("Could not start secure sign-in. Check server configuration.");
+    const {csrfToken}=await csrfResponse.json();
+    if(!csrfToken) throw new Error("Security token was not returned.");
+    const form=document.createElement("form");
+    form.method="POST";
+    form.action="/auth/signin/"+encodeURIComponent(provider);
+    for(const [name,value] of Object.entries({csrfToken,callbackUrl:"/"})){
+      const input=document.createElement("input");input.type="hidden";input.name=name;input.value=value;form.appendChild(input);
+    }
+    document.body.appendChild(form);form.submit();
+  }catch(error){errorBox.textContent=error.message||"Sign-in could not start."}
+}
+document.querySelectorAll("[data-provider]").forEach(button=>button.addEventListener("click",()=>beginOAuth(button.dataset.provider)));
+</script></body></html>
