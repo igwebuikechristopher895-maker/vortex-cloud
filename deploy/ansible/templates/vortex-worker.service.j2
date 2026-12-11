@@ -1,0 +1,17 @@
+[Unit]
+Description=Vortex Cloud Physical Worker Agent
+After=network-online.target containerd.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/vortex-cloud
+EnvironmentFile=/etc/vortex-worker.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/vortex-cloud/src/worker-agent/main.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target
