@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 
-const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/;
 const text = (value) => typeof value === "string" ? value : "";
 
 export class ContainerdCliRuntime {
@@ -52,13 +51,13 @@ export class ContainerdCliRuntime {
     const id = this.#containerId(workloadId);
     if (command.action === "provision") {
       const payload = command.payload || {};
-      const config = payload.config || {};
+      const config = payload.config && typeof payload.config === "object" && !Array.isArray(payload.config) ? payload.config : {};
       const image = this.#validateImage(payload.image);
       if (config.resources && Object.keys(config.resources).length) throw new Error("resource_limits_not_supported_by_cli_agent_yet");
       if (config.env || config.mounts || config.privileged) throw new Error("unsafe_container_options_not_supported");
       const cmd = config.command === undefined ? [] : config.command;
       const args = config.args === undefined ? [] : config.args;
-      if (!Array.isArray(cmd) && typeof cmd !== "string") throw new Error("invalid_command");
+      if ((!Array.isArray(cmd) && typeof cmd !== "string") || !Array.isArray(args)) throw new Error("invalid_command");
       const argv = typeof cmd === "string" ? [cmd, ...args] : [...cmd, ...args];
       if (argv.length > 64 || argv.some((part) => typeof part !== "string" || part.length > 2048 || part.includes("\0"))) throw new Error("invalid_container_arguments");
       await this.#run(["images", "pull", image]);
