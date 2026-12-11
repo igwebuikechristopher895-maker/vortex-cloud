@@ -115,6 +115,26 @@ app.post("/api/operator/hosts/:hostId/workloads", requireUser, requireOperator, 
   }
   if (action !== "provision" && !workloadId) return res.status(400).json({ error: "workload_id_required" });
   try {
+    const requested = config?.resources || {};
+    if (action === "provision" && projectId) {
+      const allocation = await pool.query(
+        `SELECT q.cpu_millicores,q.memory_mib
+         FROM projects p JOIN account_resource_quotas q ON q.user_id=p.owner_user_id
+         WHERE p.id=$1`,
+        [projectId]
+      );
+      if (allocation.rows.length) {
+        const cpu = Number(requested.cpuMillicores ?? 1000);
+        const memory = Number(requested.memoryMiB ?? 1024);
+        if (cpu > Number(allocation.rows[0].cpu_millicores) || memory > Number(allocation.rows[0].memory_mib)) {
+          return res.status(403).json({
+            error: "account_compute_quota_exceeded",
+            maxCpuMillicores: Number(allocation.rows[0].cpu_millicores),
+            maxMemoryMiB: Number(allocation.rows[0].memory_mib)
+          });
+        }
+      }
+    }
     const result = await workers.enqueueWorkloadAction({
       hostId: req.params.hostId, projectId, name, image, action,
       config: { ...(config || {}), ...(workloadId ? { workloadId } : {}) },
