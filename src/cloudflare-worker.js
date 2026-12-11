@@ -86,7 +86,7 @@ async function api(req, env) {
       .bind(id,String(profile.id),email,profile.name || profile.login,profile.avatar_url || "").run();
     const session = randomToken(), expires = new Date(Date.now()+DAYS*86400000).toISOString();
     await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hash(session),id,expires).run();
-    return new Response(null,{status:302,headers:{Location:"/account.html","Set-Cookie":cookie(SESSION,session,DAYS*86400) + ", " + clearCookie(STATE)}});
+    const headers = new Headers({Location:"/account.html"}); headers.append("Set-Cookie",cookie(SESSION,session,DAYS*86400)); headers.append("Set-Cookie",clearCookie(STATE)); return new Response(null,{status:302,headers});
   }
   if (path === "/auth/logout" && req.method === "POST") {
     if (!sameOrigin(req)) return json({error:"origin_not_allowed"},403);
