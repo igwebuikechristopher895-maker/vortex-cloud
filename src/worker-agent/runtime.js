@@ -78,7 +78,7 @@ export class ContainerdCliRuntime {
     }
     if (command.action === "stop") {
       await this.#run(["tasks", "kill", "--signal", "SIGTERM", id]).catch(() => {});
-      await this.#run(["tasks", "delete", id]).catch(() => {});
+      await this.#run(["tasks", "delete", "--force", id]).catch(() => {});
       return { state: "stopped", containerId: id };
     }
     if (command.action === "restart") {
