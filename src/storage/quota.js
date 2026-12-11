@@ -5,6 +5,29 @@ export async function reserveProjectStorage(pool, { projectId, bytes }) {
     await client.query("BEGIN");
     const quota = await client.query("SELECT quota_bytes FROM project_storage_quotas WHERE project_id=$1 FOR UPDATE", [projectId]);
     if (!quota.rows.length) throw new Error("storage_quota_not_configured");
+    // If this project belongs to an account with a platform allocation, enforce
+    // that account-wide ceiling across all of its projects as well.
+    const owner = await client.query("SELECT owner_user_id FROM projects WHERE id=$1", [projectId]);
+    if (owner.rows.length) {
+      const accountQuota = await client.query(
+        "SELECT storage_bytes FROM account_resource_quotas WHERE user_id=$1 FOR UPDATE",
+        [owner.rows[0].owner_user_id]
+      );
+      if (accountQuota.rows.length) {
+        const accountUsage = await client.query(
+          "SELECT COALESCE(SUM(u.used_bytes),0) AS used_bytes FROM projects p LEFT JOIN project_storage_usage u ON u.project_id=p.id WHERE p.owner_user_id=$1",
+          [owner.rows[0].owner_user_id]
+        );
+        const used = Number(accountUsage.rows[0].used_bytes);
+        const limit = Number(accountQuota.rows[0].storage_bytes);
+        if (used + bytes > limit) {
+          const error = new Error("account_storage_quota_exceeded");
+          error.status = 403;
+          error.details = { accountUsedBytes: used, accountQuotaBytes: limit, requestedBytes: bytes };
+          throw error;
+        }
+      }
+    }
     await client.query(
       "INSERT INTO project_storage_usage(project_id,used_bytes) VALUES($1,0) ON CONFLICT(project_id) DO NOTHING",
       [projectId]
