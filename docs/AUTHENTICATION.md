@@ -21,6 +21,19 @@ Set `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_GITHUB_ID`, `AU
 
 The migration creates the tables required by Auth.js PostgreSQL adapter plus project ownership, memberships, and audit events. The application database role should not own the database or have superuser privileges. Grant only the required table and sequence permissions after migration. Back up the database and test restores before public launch.
 
+## Owner account and resource allocation
+
+Add the owner's verified sign-in email to the protected `VORTEX_OPERATOR_EMAILS` environment setting (comma-separated if more than one operator). The email must be the same email returned by Google or GitHub OAuth. Both providers can lead to the same owner account when they return the same verified email; platform owner privileges are determined by this server-side allowlist, not by choosing GitHub or Google.
+
+On the owner's first authenticated `GET /api/me`, Vortex creates the owner resource ceiling:
+- Storage: 250 GiB (shown as approximately 250 GB in product copy).
+- Memory: 16 GiB.
+- CPU: 4 vCPU.
+
+The account storage ceiling is enforced across the owner's projects when files are uploaded. New owner projects inherit the account storage limit as their per-project ceiling, while the account-wide limit prevents the combined usage from exceeding the allocation. Workload provisioning checks requested CPU and memory against the owner's account ceiling.
+
+These values are account limits, not extra physical capacity. They become usable only when connected Vortex compute and persistent disk have enough free resources. The operator allowlist must be configured before the owner account is provisioned.
+
 ## API
 - `GET /api/me`: authenticated user's safe profile.
 - `GET /api/projects`: projects where the signed-in user has a membership.
