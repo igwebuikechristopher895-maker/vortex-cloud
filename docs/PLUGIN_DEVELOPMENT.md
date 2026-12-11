@@ -88,3 +88,8 @@ const engine = new ExecutionEngine({ plugins, github, deploymentStore, audit });
 ```
 
 Provisioning returns a queued deployment while the host agent claims and executes the durable command. The execution engine must preserve that queued state until the worker reports its observed runtime state.
+
+
+## Physical Worker Agent
+
+The host-side service lives in `src/worker-agent/`. See [`WORKER_AGENT.md`](./WORKER_AGENT.md) for Linux installation, systemd configuration, environment variables, supported operations, and security limitations. Run it with `npm run start:worker`. The agent polls over outbound HTTPS and invokes the local `ctr` binary without a shell. Its first adapter requires immutable SHA-256 image digests and a configured registry allowlist; unsupported resource, mount, environment, and privileged settings fail closed.
