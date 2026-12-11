@@ -26,7 +26,7 @@ vortex-node-01 ansible_host=YOUR_PUBLIC_IP ansible_user=ubuntu
 
 Create an encrypted vars file with `ansible-vault create deploy/ansible/vault.yml`. Required values:
 
-- `vortex_db_user`, `vortex_db_password`, `vortex_db_name`
+- `vortex_db_user`, `vortex_db_password`, `vortex_db_name` (the password is URL-encoded for the database connection string)
 - `vortex_auth_secret`, `vortex_master_key`
 - `vortex_operator_emails` (list)
 - OAuth client ID/secret values for enabled providers
