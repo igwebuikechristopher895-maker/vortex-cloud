@@ -6,7 +6,7 @@ import { ExpressAuth, getSession } from "@auth/express";
 import { authConfig } from "./auth.js";
 import { pool } from "./db.js";
 import { InfrastructureWorkerConnector } from "./orchestration/worker-connector.js";
-import { storageQuotaMiddleware } from "./storage/quota.js";
+import { storageQuotaMiddleware, completeProjectStorageReservation } from "./storage/quota.js";
 import { CaddyProxyManager } from "./proxy/caddy-manager.js";
 import { ProjectDomainService } from "./domains/domain-service.js";
 
@@ -179,6 +179,23 @@ app.post("/api/projects/:projectId/storage/reservations", requireUser, requirePr
   storageQuotaMiddleware(pool),
   (req, res) => res.status(201).json({ reservedBytes: req.storageReservationBytes, ...req.storageReservation })
 );
+
+app.post("/api/projects/:projectId/storage/reservations/:reservationId/:action", requireUser, requireProjectMember, async (req, res) => {
+  if (!["commit", "release"].includes(req.params.action)) return res.status(400).json({ error: "invalid_reservation_action" });
+  try {
+    const result = await completeProjectStorageReservation(pool, {
+      projectId: req.params.projectId, reservationId: req.params.reservationId,
+      release: req.params.action === "release"
+    });
+    return res.json(result);
+  } catch (error) {
+    if (["storage_reservation_not_found","storage_reservation_already_finalized"].includes(error.message)) {
+      return res.status(404).json({ error: error.message });
+    }
+    console.error("Storage reservation finalization failed:", error);
+    return res.status(503).json({ error: "storage_reservation_finalization_failed" });
+  }
+});
 
 app.put("/api/operator/projects/:projectId/storage-quota", requireUser, requireOperator, async (req, res) => {
   const quotaBytes = req.body?.quotaBytes;
