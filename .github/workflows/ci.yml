@@ -33,6 +33,7 @@ jobs:
           test -s deploy/ansible/site.yml
           test -s db/migrations/001_base_schema.sql
           test -s db/migrations/004_storage_objects.sql
+          test -s db/migrations/005_account_resource_quotas.sql
           test -s src/dns/provider.js
           test -s src/storage/upload.js
           test -s test/storage-upload.test.js
