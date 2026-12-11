@@ -96,8 +96,8 @@
         src: templates/vortex-cloud.env.j2
         dest: "{{ vortex_env_file }}"
         owner: root
-        group: root
-        mode: "0600"
+        group: vortex
+        mode: "0640"
       when: vortex_control_plane_enabled
     - name: Apply idempotent database migrations
       ansible.builtin.shell: |
@@ -112,10 +112,9 @@
         executable: /bin/bash
       when: vortex_control_plane_enabled
     - name: Install Caddy baseline config
-      ansible.builtin.copy:
+      ansible.builtin.template:
         src: "{{ vortex_root }}/deploy/caddy/Caddyfile"
         dest: /etc/caddy/Caddyfile
-        remote_src: true
         owner: root
         group: root
         mode: "0644"
