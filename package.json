@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check src/auth.js && node --check src/db.js && node --check src/orchestration/contracts.js && node --check src/orchestration/provider-registry.js && node --check src/orchestration/github-client.js && node --check src/orchestration/secrets.js && node --check src/orchestration/execution-engine.js && node --check src/orchestration/scheduler.js && node --check src/orchestration/webhook.js"
+    "check": "node --check src/server.js && node --check src/auth.js && node --check src/db.js && node --check src/orchestration/contracts.js && node --check src/orchestration/provider-registry.js && node --check src/orchestration/github-client.js && node --check src/orchestration/secrets.js && node --check src/orchestration/execution-engine.js && node --check src/orchestration/scheduler.js && node --check src/orchestration/webhook.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@auth/express": "^0.12.3",
