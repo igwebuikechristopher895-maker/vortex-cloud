@@ -84,7 +84,7 @@ async function api(req, env) {
     const id = "gh_" + profile.id;
     await env.DB.prepare("INSERT INTO users(id,github_id,email,name,avatar_url) VALUES(?,?,?,?,?) ON CONFLICT(github_id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar_url=excluded.avatar_url")
       .bind(id,String(profile.id),email,profile.name || profile.login,profile.avatar_url || "").run();
-    const session = randomToken(), expires = new Date(Date.now()+DAYS*86400000).toISOString();
+    const session = randomToken(), expires = new Date(Date.now()+DAYS*86400000).toISOString().slice(0,19).replace("T"," ");
     await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hash(session),id,expires).run();
     const headers = new Headers({Location:"/account.html"}); headers.append("Set-Cookie",cookie(SESSION,session,DAYS*86400)); headers.append("Set-Cookie",clearCookie(STATE)); return new Response(null,{status:302,headers});
   }
