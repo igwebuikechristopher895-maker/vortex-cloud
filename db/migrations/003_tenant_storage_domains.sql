@@ -22,3 +22,13 @@ CREATE TABLE IF NOT EXISTS project_domains (
   verified_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS project_domains_project_idx ON project_domains(project_id,status);
+
+CREATE TABLE IF NOT EXISTS project_storage_reservations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  bytes BIGINT NOT NULL CHECK (bytes > 0),
+  status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','committed','released')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS project_storage_reservations_project_idx ON project_storage_reservations(project_id,status);
