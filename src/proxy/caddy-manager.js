@@ -8,9 +8,9 @@ export function normalizeDomain(value) {
 
 export function validateProxyUpstream(value, allowedSuffix = ".vortex.internal") {
   const url = new URL(value);
-  if (url.protocol !== "http:" || url.username || url.password || url.search || url.hash) throw new Error("invalid_proxy_upstream");
+  if (url.protocol !== "http:" || url.username || url.password || url.search || url.hash || (url.pathname && url.pathname !== "/")) throw new Error("invalid_proxy_upstream");
   const host = url.hostname.toLowerCase();
-  const allowed = isIP(host) === 0 && host.endsWith(allowedSuffix) && host !== allowedSuffix.slice(1);
+  const allowed = host.endsWith(allowedSuffix) && host !== allowedSuffix.slice(1);
   if (!allowed) throw new Error("proxy_upstream_not_allowed");
   if (!Number.isInteger(Number(url.port || 80)) || Number(url.port || 80) < 1 || Number(url.port || 80) > 65535) throw new Error("invalid_proxy_port");
   return url.origin;
