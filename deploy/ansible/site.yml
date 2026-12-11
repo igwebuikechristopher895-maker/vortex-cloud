@@ -106,7 +106,7 @@
         set -a
         . {{ vortex_env_file }}
         set +a
-        for migration in db/migrations/001_base_schema.sql db/migrations/002_infrastructure_workers.sql db/migrations/003_tenant_storage_domains.sql db/migrations/004_storage_objects.sql; do
+        for migration in db/migrations/001_base_schema.sql db/migrations/002_infrastructure_workers.sql db/migrations/003_tenant_storage_domains.sql db/migrations/004_storage_objects.sql db/migrations/005_account_resource_quotas.sql; do
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
         done
       args:
