@@ -3,9 +3,12 @@ import { randomBytes } from "node:crypto";
 import { normalizeDomain, validateProxyUpstream } from "../proxy/caddy-manager.js";
 
 export class ProjectDomainService {
-  constructor({ pool, proxy, verificationSuffix = "_vortex-challenge" }) {
+  constructor({ pool, proxy, dnsProvider = null, ingressIPv4 = process.env.VORTEX_INGRESS_IPV4, ingressIPv6 = process.env.VORTEX_INGRESS_IPV6, verificationSuffix = "_vortex-challenge" }) {
     this.pool = pool;
     this.proxy = proxy;
+    this.dnsProvider = dnsProvider;
+    this.ingressIPv4 = ingressIPv4;
+    this.ingressIPv6 = ingressIPv6;
     this.verificationSuffix = verificationSuffix;
   }
 
@@ -22,7 +25,18 @@ export class ProjectDomainService {
       [projectId, normalized, safeUpstream, token, createdBy]
     );
     if (!rows.length) throw new Error("domain_already_claimed");
-    return { ...rows[0], dnsRecord: { type: "TXT", name: `${this.verificationSuffix}.${normalized}`, value: token } };
+    const dnsRecords = [];
+    if (this.dnsProvider) {
+      dnsRecords.push(await this.dnsProvider.ensureRecord({ domain: normalized, type: "TXT", name: `${this.verificationSuffix}.${normalized}`, content: token }));
+      if (this.ingressIPv4) dnsRecords.push(await this.dnsProvider.ensureRecord({ domain: normalized, type: "A", name: normalized, content: this.ingressIPv4 }));
+      if (this.ingressIPv6) dnsRecords.push(await this.dnsProvider.ensureRecord({ domain: normalized, type: "AAAA", name: normalized, content: this.ingressIPv6 }));
+    }
+    return {
+      id: rows[0].id, domain: rows[0].domain, status: rows[0].status,
+      dnsAutomation: this.dnsProvider ? "configured" : "manual",
+      dnsRecords,
+      ...(this.dnsProvider ? {} : { dnsRecord: { type: "TXT", name: `${this.verificationSuffix}.${normalized}`, value: token } })
+    };
   }
 
   async verify({ projectId, domain }) {
@@ -36,12 +50,15 @@ export class ProjectDomainService {
     try { records = await resolveTxt(`${this.verificationSuffix}.${normalized}`); }
     catch { throw new Error("domain_verification_record_not_found"); }
     if (!records.some((parts) => parts.join("") === rows[0].verification_token)) throw new Error("domain_verification_failed");
+    const { rows: routes } = await this.pool.query(
+      "SELECT domain,upstream FROM project_domains WHERE status='active' OR id=$1",
+      [rows[0].id]
+    );
+    const proxy = await this.proxy.apply(routes);
     const updated = await this.pool.query(
       "UPDATE project_domains SET status='active',verified_at=NOW(),updated_at=NOW() WHERE id=$1 RETURNING id,domain,status",
       [rows[0].id]
     );
-    const { rows: all } = await this.pool.query("SELECT domain,upstream FROM project_domains WHERE status='active'");
-    const proxy = await this.proxy.apply(all);
     return { domain: updated.rows[0], proxy };
   }
 
