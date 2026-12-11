@@ -1,10 +1,4 @@
-import { isIP } from "node:net";
-
 const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const privateIpv4 = (ip) => {
-  const p = ip.split(".").map(Number);
-  return p.length === 4 && (p[0] === 10 || p[0] === 127 || (p[0] === 192 && p[1] === 168) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31));
-};
 
 export function normalizeDomain(value) {
   const domain = String(value || "").trim().toLowerCase().replace(/\.$/, "");
@@ -16,8 +10,8 @@ export function validateProxyUpstream(value, allowedSuffix = ".vortex.internal")
   const url = new URL(value);
   if (url.protocol !== "http:" || url.username || url.password || url.search || url.hash) throw new Error("invalid_proxy_upstream");
   const host = url.hostname.toLowerCase();
-  const allowed = host.endsWith(allowedSuffix) || (isIP(host) === 4 && privateIpv4(host));
-  if (!allowed || host === "169.254.169.254" || host === "0.0.0.0") throw new Error("proxy_upstream_not_allowed");
+  const allowed = isIP(host) === 0 && host.endsWith(allowedSuffix) && host !== allowedSuffix.slice(1);
+  if (!allowed) throw new Error("proxy_upstream_not_allowed");
   if (!Number.isInteger(Number(url.port || 80)) || Number(url.port || 80) < 1 || Number(url.port || 80) > 65535) throw new Error("invalid_proxy_port");
   return url.origin;
 }
