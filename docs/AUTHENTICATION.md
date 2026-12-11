@@ -26,7 +26,7 @@ The migration creates the tables required by Auth.js PostgreSQL adapter plus pro
 Add the owner's verified sign-in email to the protected `VORTEX_OPERATOR_EMAILS` environment setting (comma-separated if more than one operator). The email must be the same email returned by Google or GitHub OAuth. Both providers can lead to the same owner account when they return the same verified email; platform owner privileges are determined by this server-side allowlist, not by choosing GitHub or Google.
 
 On the owner's first authenticated `GET /api/me`, Vortex creates the owner resource ceiling:
-- Storage: 250 GiB (shown as approximately 250 GB in product copy).
+- Storage: exactly 250 GB (250,000,000,000 bytes).
 - Memory: 16 GiB.
 - CPU: 4 vCPU.
 
