@@ -18,6 +18,11 @@ See `src/orchestration/contracts.js`. Each compute plugin implements:
 
 Serverless providers additionally implement `bindDomain` and `provisionTls`. A persistent provider advertises `long-running` and may expose `scale` and health-check operations. Credentials are injected at runtime, never stored in plugin source.
 
+## Dynamic plugin registry
+`src/orchestration/plugin-registry.js` composes the compute `ProviderRegistry` and the external `IntegrationRegistry`. Register the containerd adapter with `plugins.registerCompute(new ContainerdProvider({ client }))`; register API modules with `plugins.registerIntegration(manifest, module)`. An operator may load a reviewed, pinned module with `loadTrustedIntegration`. Tenant requests cannot load arbitrary code. See `docs/PLUGIN_DEVELOPMENT.md` for contracts and examples.
+
+External API endpoints are declared with a module manifest and invoked by module/endpoint ID. The built-in fetch helper restricts requests to public HTTPS hosts on an explicit allowlist, rejects redirects, permits GET/POST, and bounds request time and response size. Production deployments must also enforce outbound network policy at the host/container layer to defend against DNS rebinding and cloud metadata access. Apply per-tenant authorization, quotas, output validation, and audit logging.
+
 ## GitHub as source of truth
 `GitHubClient` resolves repository metadata and an exact commit SHA, manages repository webhooks idempotently, and dispatches GitHub Actions workflows. Configure a narrowly scoped GitHub token as `GITHUB_TOKEN`. Prefer a GitHub App installation token in production, with only Contents:read, Metadata:read, Actions:write, and Webhooks:write permissions as needed. The webhook endpoint must be exposed over HTTPS and validate `X-Hub-Signature-256` against the raw request body.
 
@@ -37,6 +42,9 @@ The execution engine decrypts secrets only in memory immediately before passing 
 6. For serverless mode, provision the origin, bind domains, create DNS records, and provision/verify TLS.
 7. For persistent mode, provision container/VPS runtime and apply health checks/restart policy.
 8. Reconcile observed provider status with desired state and record an audit event.
+
+## Containerd compute adapter
+`src/orchestration/containerd-provider.js` implements persistent workloads through an injected containerd client adapter. It pulls a configured image, creates a container and task, starts the task, and exposes status/stop/restart/destroy operations. No containerd daemon or adapter is provisioned by this repository. Keep the containerd socket private to the host control plane; never mount it into tenant containers. Enforce CPU, memory, PID, disk, network, and tenant isolation limits in the adapter/runtime.
 
 ## Important boundary
 This repository currently defines the interfaces and core adapters, not a production-ready cloud. No compute provider, hypervisor, DNS, or certificate authority is provisioned by these interfaces alone. A real provider plugin must be implemented, reviewed, registered, and tested against its conformance suite before customer workloads are enabled.
