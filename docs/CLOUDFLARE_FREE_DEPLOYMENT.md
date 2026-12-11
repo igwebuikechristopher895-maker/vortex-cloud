@@ -14,7 +14,7 @@ Vortex Cloud is adapted for Cloudflare Workers + D1 + static assets. Customer co
 2. Create a D1 database named vortex-cloud.
 3. Copy its database ID into d1_databases[0].database_id in wrangler.jsonc.
 4. Run db/cloudflare-schema.sql in the D1 console.
-5. Create a Cloudflare API token with Workers Scripts: Edit permission, scoped to this account.
+5. Create a Cloudflare API token with Workers Scripts: Write permission, scoped to this account.
 6. Add Worker secret CF_API_TOKEN and variable CF_ACCOUNT_ID.
 7. Enable workers.dev and set CF_WORKERS_SUBDOMAIN to the subdomain shown by Cloudflare.
 8. Create a GitHub OAuth App. Its callback URL must be https://YOUR-WORKER-DOMAIN/auth/callback.
