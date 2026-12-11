@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { buildOciResourceProfile } from "./oci-profile.js";
 
 const text = (value) => typeof value === "string" ? value : "";
 
@@ -53,7 +54,7 @@ export class ContainerdCliRuntime {
       const payload = command.payload || {};
       const config = payload.config && typeof payload.config === "object" && !Array.isArray(payload.config) ? payload.config : {};
       const image = this.#validateImage(payload.image);
-      if (config.resources && Object.keys(config.resources).length) throw new Error("resource_limits_not_supported_by_cli_agent_yet");
+      const profile = buildOciResourceProfile(config.resources || {});
       if (config.env || config.mounts || config.privileged) throw new Error("unsafe_container_options_not_supported");
       const cmd = config.command === undefined ? [] : config.command;
       const args = config.args === undefined ? [] : config.args;
@@ -65,12 +66,12 @@ export class ContainerdCliRuntime {
         "vortex.managed=true",
         `vortex.workload=${id}`
       ];
-      const createArgs = ["containers", "create", "--runtime", "io.containerd.runc.v2"];
+      const createArgs = ["containers", "create", "--runtime", "io.containerd.runc.v2", "--cpu-period", String(profile.cpu.period), "--cpu-quota", String(profile.cpu.quota), "--cpu-shares", String(profile.cpu.shares), "--memory-limit", String(profile.memory.limit), "--pids-limit", String(profile.pids.limit)];
       for (const label of labels) createArgs.push("--label", label);
       createArgs.push(image, id, ...argv);
       await this.#run(createArgs);
       await this.#run(["tasks", "start", id]);
-      return { state: "running", containerId: id, image };
+      return { state: "running", containerId: id, image, ociProfile: profile };
     }
     if (command.action === "start") {
       await this.#run(["tasks", "start", id]);
