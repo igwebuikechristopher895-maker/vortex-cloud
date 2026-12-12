@@ -36,7 +36,7 @@ jobs:
           test -n "$CLOUDFLARE_D1_DATABASE_ID"
           sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$CLOUDFLARE_D1_DATABASE_ID/" wrangler.jsonc
           node --check src/cloudflare-worker.js
-      - name: Apply D1 schema
+      - name: Ensure Vortex object storage bucket exists\n        env:\n          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}\n          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\n        run: |\n          set -euo pipefail\n          npx --yes wrangler@latest r2 bucket create vortex-cloud-storage || npx --yes wrangler@latest r2 bucket list | grep -q vortex-cloud-storage\n      - name: Apply D1 schema
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
