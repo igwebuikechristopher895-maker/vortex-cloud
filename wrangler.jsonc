@@ -5,6 +5,10 @@
   "compatibility_date": "2026-12-11",
   "workers_dev": true,
   "assets": { "directory": "./public", "binding": "ASSETS" },
+  "r2_buckets": [{
+    "binding": "OBJECTS",
+    "bucket_name": "vortex-cloud-storage"
+  }],
   "d1_databases": [{
     "binding": "DB",
     "database_name": "vortex-cloud",
