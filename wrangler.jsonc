@@ -4,11 +4,24 @@
   "main": "src/cloudflare-worker.js",
   "compatibility_date": "2026-12-11",
   "workers_dev": true,
-  "assets": { "directory": "./public", "binding": "ASSETS" },
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "vortex-cloud",
-    "database_id": "REPLACE_WITH_D1_DATABASE_ID"
-  }],
-  "observability": { "enabled": true }
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vortex-cloud",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "OBJECTS",
+      "bucket_name": "vortex-cloud-objects"
+    }
+  ]
 }
