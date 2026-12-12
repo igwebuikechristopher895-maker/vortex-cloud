@@ -110,6 +110,52 @@ async function api(req, env) {
     await env.DB.prepare("INSERT INTO projects(id,user_id,name,slug,script_name) VALUES(?,?,?,?,?)").bind(id,user.id,name,slug,script).run();
     return json({project:{id,name,slug,script_name:script,status:"created"}},201);
   }
+
+  const storageMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]+)\\/storage(?:\\/([0-9a-f-]+))?$/);
+  if (storageMatch) {
+    const projectId = storageMatch[1], objectId = storageMatch[2] || null;
+    const project = await env.DB.prepare("SELECT id FROM projects WHERE id=? AND user_id=?").bind(projectId,user.id).first();
+    if (!project) return json({error:"project_not_found"},404);
+    if (!env.OBJECTS) return json({error:"storage_not_configured"},503);
+    if (req.method === "GET" && !objectId) {
+      const rows = await env.DB.prepare("SELECT id,original_name,content_type,bytes,created_at FROM project_storage_objects WHERE project_id=? AND user_id=? ORDER BY created_at DESC LIMIT 100").bind(projectId,user.id).all();
+      return json({objects:rows.results || []});
+    }
+    if (req.method === "PUT" && objectId) {
+      if (!sameOrigin(req)) return json({error:"origin_not_allowed"},403);
+      const length = Number(req.headers.get("Content-Length") || 0), maxBytes = 10 * 1024 * 1024;
+      if (!Number.isSafeInteger(length) || length <= 0 || length > maxBytes) return json({error:"invalid_or_oversized_upload",maxBytes},413);
+      const usage = await env.DB.prepare("SELECT COALESCE(SUM(bytes),0) AS total FROM project_storage_objects WHERE project_id=? AND user_id=?").bind(projectId,user.id).first();
+      const quota = 100 * 1024 * 1024;
+      if (Number(usage?.total || 0) + length > quota) return json({error:"project_storage_quota_exceeded",quotaBytes:quota},413);
+      const bytes = await req.arrayBuffer();
+      if (bytes.byteLength !== length) return json({error:"upload_length_mismatch"},400);
+      const key = user.id + "/" + projectId + "/" + objectId;
+      const filename = String(req.headers.get("X-File-Name") || "upload").replace(/[\\\\/\\r\\n\\0]/g,"_").slice(0,180);
+      const contentType = String(req.headers.get("Content-Type") || "application/octet-stream").slice(0,160);
+      await env.OBJECTS.put(key,bytes,{httpMetadata:{contentType}});
+      try {
+        await env.DB.prepare("INSERT INTO project_storage_objects(id,project_id,user_id,storage_key,original_name,content_type,bytes) VALUES(?,?,?,?,?,?,?)").bind(objectId,projectId,user.id,key,filename,contentType,bytes.byteLength).run();
+      } catch (error) { await env.OBJECTS.delete(key); throw error; }
+      return json({ok:true,object:{id:objectId,name:filename,contentType,bytes:bytes.byteLength}},201);
+    }
+    if (req.method === "GET" && objectId) {
+      const record = await env.DB.prepare("SELECT storage_key,original_name,content_type,bytes FROM project_storage_objects WHERE id=? AND project_id=? AND user_id=?").bind(objectId,projectId,user.id).first();
+      if (!record) return json({error:"object_not_found"},404);
+      const object = await env.OBJECTS.get(record.storage_key);
+      if (!object) return json({error:"object_missing"},404);
+      return new Response(object.body,{headers:{"content-type":record.content_type,"content-length":String(record.bytes),"content-disposition":'attachment; filename="' + record.original_name.replace(/["\\\\]/g,"_") + '"',"cache-control":"private, no-store"}});
+    }
+    if (req.method === "DELETE" && objectId) {
+      if (!sameOrigin(req)) return json({error:"origin_not_allowed"},403);
+      const record = await env.DB.prepare("SELECT storage_key FROM project_storage_objects WHERE id=? AND project_id=? AND user_id=?").bind(objectId,projectId,user.id).first();
+      if (!record) return json({error:"object_not_found"},404);
+      await env.OBJECTS.delete(record.storage_key);
+      await env.DB.prepare("DELETE FROM project_storage_objects WHERE id=? AND project_id=? AND user_id=?").bind(objectId,projectId,user.id).run();
+      return json({ok:true});
+    }
+  }
+
   const match = path.match(/^\/api\/projects\/([0-9a-f-]+)(?:\/(deploy))?$/);
   if (match) {
     const project = await env.DB.prepare("SELECT id,user_id,name,slug,script_name,deployed_at FROM projects WHERE id=? AND user_id=?").bind(match[1],user.id).first();
