@@ -15,3 +15,19 @@ CREATE TABLE IF NOT EXISTS projects (
  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS projects_user_idx ON projects(user_id);
+
+
+CREATE TABLE IF NOT EXISTS project_storage_objects (
+ id TEXT PRIMARY KEY,
+ project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ storage_key TEXT NOT NULL UNIQUE,
+ original_name TEXT NOT NULL,
+ content_type TEXT NOT NULL,
+ bytes INTEGER NOT NULL CHECK(bytes >= 0),
+ created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS project_storage_objects_project_idx
+ ON project_storage_objects(project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS project_storage_objects_user_idx
+ ON project_storage_objects(user_id, project_id);
