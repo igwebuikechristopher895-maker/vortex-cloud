@@ -111,7 +111,7 @@ async function api(req, env) {
     return json({project:{id,name,slug,script_name:script,status:"created"}},201);
   }
 
-  const storageMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]+)\\/storage(?:\\/([0-9a-f-]+))?$/);
+  const storageMatch = path.match(/^\/api\/projects\/([0-9a-f-]+)\/storage(?:\/([0-9a-f-]+))?$/);
   if (storageMatch) {
     const projectId = storageMatch[1], objectId = storageMatch[2] || null;
     const project = await env.DB.prepare("SELECT id FROM projects WHERE id=? AND user_id=?").bind(projectId,user.id).first();
@@ -131,7 +131,7 @@ async function api(req, env) {
       const bytes = await req.arrayBuffer();
       if (bytes.byteLength !== length) return json({error:"upload_length_mismatch"},400);
       const key = user.id + "/" + projectId + "/" + objectId;
-      const filename = String(req.headers.get("X-File-Name") || "upload").replace(/[\\\\/\\r\\n\\0]/g,"_").slice(0,180);
+      const filename = String(req.headers.get("X-File-Name") || "upload").replaceAll("/", "_").replaceAll("\\", "_").replaceAll("\r", "_").replaceAll("\n", "_").slice(0,180);
       const contentType = String(req.headers.get("Content-Type") || "application/octet-stream").slice(0,160);
       await env.OBJECTS.put(key,bytes,{httpMetadata:{contentType}});
       try {
@@ -144,7 +144,7 @@ async function api(req, env) {
       if (!record) return json({error:"object_not_found"},404);
       const object = await env.OBJECTS.get(record.storage_key);
       if (!object) return json({error:"object_missing"},404);
-      return new Response(object.body,{headers:{"content-type":record.content_type,"content-length":String(record.bytes),"content-disposition":'attachment; filename="' + record.original_name.replace(/["\\\\]/g,"_") + '"',"cache-control":"private, no-store"}});
+      return new Response(object.body,{headers:{"content-type":record.content_type,"content-length":String(record.bytes),"content-disposition":'attachment; filename="' + record.original_name.replaceAll('"',"_").replaceAll("\\", "_") + '"',"cache-control":"private, no-store"}});
     }
     if (req.method === "DELETE" && objectId) {
       if (!sameOrigin(req)) return json({error:"origin_not_allowed"},403);
