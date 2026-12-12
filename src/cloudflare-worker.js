@@ -110,6 +110,45 @@ async function api(req, env) {
     await env.DB.prepare("INSERT INTO projects(id,user_id,name,slug,script_name) VALUES(?,?,?,?,?)").bind(id,user.id,name,slug,script).run();
     return json({project:{id,name,slug,script_name:script,status:"created"}},201);
   }
+  if (path === "/api/storage" && req.method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,file_name,content_type,size_bytes,created_at FROM storage_objects WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+    const usage = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS used FROM storage_objects WHERE user_id=?").bind(user.id).first();
+    return json({objects:rows.results || [],usedBytes:Number(usage?.used || 0),quotaBytes:100*1024*1024});
+  }
+  if (path === "/api/storage" && req.method === "POST") {
+    if (!sameOrigin(req)) return json({error:"origin_not_allowed"},403);
+    const length = Number(req.headers.get("Content-Length") || 0);
+    if (length > 10*1024*1024 + 65536) return json({error:"file_too_large",maxBytes:10*1024*1024},413);
+    const form = await req.formData().catch(()=>null), file = form?.get("file");
+    if (!file || typeof file.arrayBuffer !== "function") return json({error:"file_required"},400);
+    if (file.size > 10*1024*1024) return json({error:"file_too_large",maxBytes:10*1024*1024},413);
+    const usage = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS used FROM storage_objects WHERE user_id=?").bind(user.id).first();
+    if (Number(usage?.used || 0) + file.size > 100*1024*1024) return json({error:"storage_quota_exceeded",quotaBytes:100*1024*1024},413);
+    const id = crypto.randomUUID(), safeName = String(file.name || "upload.bin").replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120) || "upload.bin";
+    const key = user.id + "/" + id;
+    await env.OBJECTS.put(key,file.stream(),{httpMetadata:{contentType:file.type || "application/octet-stream"},customMetadata:{owner:user.id,fileName:safeName}});
+    try {
+      await env.DB.prepare("INSERT INTO storage_objects(id,user_id,object_key,file_name,content_type,size_bytes) VALUES(?,?,?,?,?,?)")
+        .bind(id,user.id,key,safeName,file.type || "application/octet-stream",file.size).run();
+    } catch (error) { await env.OBJECTS.delete(key); throw error; }
+    return json({ok:true,object:{id,file_name:safeName,size_bytes:file.size}},201);
+  }
+  const storageMatch = path.match(/^\\/api\\/storage\\/([0-9a-f-]+)$/);
+  if (storageMatch && req.method === "GET") {
+    const item = await env.DB.prepare("SELECT object_key,file_name,content_type,size_bytes FROM storage_objects WHERE id=? AND user_id=?").bind(storageMatch[1],user.id).first();
+    if (!item) return json({error:"object_not_found"},404);
+    const object = await env.OBJECTS.get(item.object_key);
+    if (!object) return json({error:"object_missing"},404);
+    return new Response(object.body,{headers:{"content-type":item.content_type,"content-length":String(item.size_bytes),"content-disposition":'attachment; filename="'+item.file_name.replace(/["\\\\]/g,"_")+'"',"cache-control":"private, no-store"}});
+  }
+  if (storageMatch && req.method === "DELETE") {
+    if (!sameOrigin(req)) return json({error:"origin_not_allowed"},403);
+    const item = await env.DB.prepare("SELECT object_key FROM storage_objects WHERE id=? AND user_id=?").bind(storageMatch[1],user.id).first();
+    if (!item) return json({error:"object_not_found"},404);
+    await env.OBJECTS.delete(item.object_key);
+    await env.DB.prepare("DELETE FROM storage_objects WHERE id=? AND user_id=?").bind(storageMatch[1],user.id).run();
+    return json({ok:true});
+  }
   const match = path.match(/^\/api\/projects\/([0-9a-f-]+)(?:\/(deploy))?$/);
   if (match) {
     const project = await env.DB.prepare("SELECT id,user_id,name,slug,script_name,deployed_at FROM projects WHERE id=? AND user_id=?").bind(match[1],user.id).first();
